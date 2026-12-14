@@ -1,0 +1,99 @@
+'use strict';
+// Keep each GitHub Pages project isolated on a shared host.
+const ROOT = self.registration.scope;
+const PREFIX = 'klubkom:' + ROOT + ':';
+const CACHE = PREFIX + 'v9-cc473f7f997f';
+const FILES = [
+  "apple-touch-icon.png",
+  "art.js?v=9",
+  "atelier.js?v=9",
+  "audio/basket.mp3?v=9",
+  "audio/bell.mp3?v=9",
+  "audio/bloom.mp3?v=9",
+  "audio/button.mp3?v=9",
+  "audio/chime.mp3?v=9",
+  "audio/combo1.mp3?v=9",
+  "audio/combo2.mp3?v=9",
+  "audio/combo3.mp3?v=9",
+  "audio/combo4.mp3?v=9",
+  "audio/flutter.mp3?v=9",
+  "audio/harbour.mp3?v=9",
+  "audio/heights.mp3?v=9",
+  "audio/hills.mp3?v=9",
+  "audio/jump.mp3?v=9",
+  "audio/key.mp3?v=9",
+  "audio/lantern.mp3?v=9",
+  "audio/letter.mp3?v=9",
+  "audio/merge.mp3?v=9",
+  "audio/merge1.mp3?v=9",
+  "audio/paw0.mp3?v=9",
+  "audio/paw1.mp3?v=9",
+  "audio/paw2.mp3?v=9",
+  "audio/purr.mp3?v=9",
+  "audio/purr1.mp3?v=9",
+  "audio/purr2.mp3?v=9",
+  "audio/rest.mp3?v=9",
+  "audio/sea.mp3?v=9",
+  "audio/sheet.mp3?v=9",
+  "audio/splash.mp3?v=9",
+  "audio/square.mp3?v=9",
+  "audio/starlight.mp3?v=9",
+  "audio/tap.mp3?v=9",
+  "audio/tap1.mp3?v=9",
+  "audio/thread.mp3?v=9",
+  "audio/twins.mp3?v=9",
+  "audio/wool.mp3?v=9",
+  "audio/wool1.mp3?v=9",
+  "beacon.webp?v=9",
+  "breath.js?v=9",
+  "cards.js?v=9",
+  "charms.js?v=9",
+  "engine.js?v=9",
+  "fabric.js?v=9",
+  "game.css?v=9",
+  "game.js?v=9",
+  "grand.js?v=9",
+  "harbour.js?v=9",
+  "icon-192.png",
+  "icon-512.png",
+  "icon.svg?v=9",
+  "index.html",
+  "install.js",
+  "life.js?v=9",
+  "manifest.webmanifest",
+  "map.webp?v=9",
+  "nunito.ttf",
+  "quiet.css?v=9",
+  "quiet.js?v=9",
+  "residents.js?v=9",
+  "sky.webp?v=9",
+  "soul.js?v=9",
+  "sound.js?v=9",
+  "town.js?v=9",
+  "ui.js?v=9"
+].map(file => new URL(file, ROOT).href);
+const HOME = new URL('index.html', ROOT).href;
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache =>
+    cache.addAll(FILES.map(url => new Request(url, {cache:'reload'})))
+  ));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET' || !req.url.startsWith(ROOT) || req.headers.has('range')) return;
+  const url = req.url.split('?')[0];
+  const key = (url === ROOT || url === HOME) ? HOME : req.url;
+  if (!FILES.includes(key)) return;
+  event.respondWith(caches.match(key, {cacheName:CACHE})
+    .catch(() => undefined)
+    .then(hit => hit || fetch(req)));
+});

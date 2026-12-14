@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#062635">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Клубком">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Спасай котят, собирай тёплые пледы и наблюдай, как оживает город у моря.">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Клубком · Город у моря</title>
+<link rel="icon" href="icon.svg?v=9" type="image/svg+xml">
+<link rel="stylesheet" href="game.css?v=9">
+<link rel="stylesheet" href="quiet.css?v=9">
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<main id="stage">
+  <header>
+    <button class="tool" id="pause" aria-label="Пауза и настройки"><canvas aria-hidden="true"></canvas></button>
+    <button id="rewind" hidden aria-label="Отменить бросок один раз за партию"></button>
+    <canvas id="brand" width="520" height="152" aria-label="Клубком"></canvas>
+    <button id="audio" aria-label="Настроить звук"></button>
+  </header>
+  <div id="mission"><canvas class="swatch" id="ribbon" aria-hidden="true"></canvas>
+   <button id="friend" aria-label="Погладить котёнка"><canvas id="portrait" width="170" height="160"></canvas></button>
+   <div id="task"><h1 id="goal"></h1><div id="progress"><div id="meter"></div><span id="amount"></span><span id="stars"></span></div></div>
+   <div id="moves"><strong id="remaining"></strong><small id="turnWord">ходов</small></div>
+  </div>
+  <div id="play">
+   <canvas id="mat" aria-hidden="true"></canvas>
+   <canvas id="field" tabindex="0" role="application" aria-label="Корзинка с котятами. Веди пальцем и отпусти. Стрелки или пробел для игры на клавиатуре."></canvas>
+  </div>
+  <div id="dock"><canvas class="swatch" id="pocket" aria-hidden="true"></canvas>
+   <div id="advice"><strong id="lead"></strong><div id="sub"></div></div>
+   <button id="next" aria-label="Поменять котят местами"><canvas id="upcoming" width="185" height="180"></canvas><small id="swapLabel">Сменить</small></button>
+  </div>
+  <nav id="base" aria-label="Меню игры">
+   <button id="home">Город</button>
+   <button id="trials">Сложные</button>
+   <button id="soothe">Тихая минутка</button>
+   <button id="help">Правила</button>
+  </nav>
+  <div id="message" role="status" hidden></div>
+  <span id="spoken" aria-live="polite"></span>
+</main>
+<div id="veil" hidden><section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="modalTitle" id="paper"></section></div>
+<script src="engine.js?v=9"></script>
+<script src="art.js?v=9"></script>
+<script src="ui.js?v=9"></script>
+<script src="soul.js?v=9"></script>
+<script src="sound.js?v=9"></script>
+<script src="breath.js?v=9"></script>
+<script src="life.js?v=9"></script>
+<script src="harbour.js?v=9"></script>
+<script src="atelier.js?v=9"></script>
+<script src="fabric.js?v=9"></script>
+<script src="quiet.js?v=9"></script>
+<script src="residents.js?v=9"></script>
+<script src="town.js?v=9"></script>
+<script src="charms.js?v=9"></script>
+<script src="grand.js?v=9"></script>
+<script src="cards.js?v=9"></script>
+<script src="game.js?v=9"></script>
+<script src="./install.js"></script>
+</body></html>

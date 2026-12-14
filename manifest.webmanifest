@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Клубком · Город у моря",
+  "short_name": "Клубком",
+  "lang": "ru",
+  "description": "Спасай котят, собирай тёплые пледы и наблюдай, как оживает город у моря.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#062635",
+  "background_color": "#062635",
+  "categories": ["games"],
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

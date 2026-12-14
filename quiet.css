@@ -1,0 +1,126 @@
+/* A dark cloth book, with the same seam and brass thread in both scenes. */
+#veil:has(#quietRoot){
+ padding:max(6px,env(safe-area-inset-top)) 7px max(8px,env(safe-area-inset-bottom));
+ background:radial-gradient(ellipse at center,#15344375,#041327c4);
+}
+#paper[data-mode=quiet]{
+ max-width:416px;max-height:100%;padding:0;outline:none;
+ border-radius:30px 27px 32px 26px;border:1px solid #679497;
+ background:radial-gradient(ellipse at 27% -20%,#2b6270,transparent 58%),linear-gradient(147deg,#123646,#0c2137 74%,#0a1c32);
+ color:#fff1cd;box-shadow:0 3px #04182a,0 12px 50px #010f24ad;
+ scrollbar-width:none;
+}
+#quietRoot{
+ --gap:clamp(4px,calc(2.4dvh - 9.5px),11px);
+ --room:calc(100dvh - max(6px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));
+ display:flex;flex-direction:column;align-items:stretch;gap:var(--gap);
+ font-size:clamp(14px,4vw,16px);line-height:1.2;
+ padding:5px clamp(11px,3.8vw,16px) 15px;
+ border-radius:inherit;outline:1px dashed #bbd5bb66;outline-offset:-6px;
+}
+#quietRoot .pic{width:1.18em;height:1.18em;flex:none}
+#quietRoot button{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ border-radius:16px 19px 15px 19px;min-height:44px;min-width:44px;
+ line-height:1.06;white-space:nowrap;transition:background .16s,box-shadow .16s,transform .12s;
+}
+#quietRoot button:disabled{opacity:.42;cursor:default}
+#quietRoot button:focus-visible,#quietRoot canvas:focus-visible{outline:2.5px solid #fff4bd;outline-offset:1px}
+#quietRoot .q-bar{display:grid;width:100%;height:auto;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px}
+#quietRoot #modalTitle{color:#fff3d4;margin:0;max-width:none;line-height:1.05;font-size:clamp(19px,5.75vw,24px);text-wrap:balance}
+#quietRoot .q-bar button{justify-self:start;color:#cceae6;font-size:clamp(13px,3.65vw,15px);gap:3px}
+#quietRoot .q-bar [data-q=swap]{justify-self:end}
+#quietRoot .q-tabs,#quietRoot .q-tempo,#quietRoot .q-pace,#quietRoot .q-music,#quietRoot .q-controls{
+ display:flex;align-items:center;justify-content:center;gap:6px;
+}
+#quietRoot .q-tabs{
+ border-radius:18px 22px 18px 23px;background:#041a2f9e;box-shadow:inset 0 2px 6px #00142873,0 1px #98ccc74d;
+}
+#quietRoot .q-tabs button{flex:1;color:#c5e1e2}
+#quietRoot .q-tabs button[aria-pressed=true]{
+ color:#0d3441;background:linear-gradient(170deg,#bcf1d8,#81d1cb);
+ box-shadow:0 2px #37787d;outline:1.25px dashed #1d5e6277;outline-offset:-5px;
+}
+#quietRoot canvas{display:block;width:100%;height:auto;margin:0 auto}
+#quietRoot .q-pet{
+ max-width:max(205px,calc((var(--room) - 251px - 4 * var(--gap)) * 1.2727));
+ aspect-ratio:336/264;border-radius:26px 23px 27px 24px;
+ outline:1.3px dashed #fff4c0af;outline-offset:-6px;
+ box-shadow:0 3px #091a2d,0 0 0 1px #ffc174a8;
+ touch-action:none;cursor:grab;
+}
+#quietRoot .q-pet:active{cursor:grabbing}
+#quietRoot .q-story{display:grid;justify-items:center;gap:6px;padding:4px 0}
+#quietRoot .q-story strong{
+ font-weight:700;font-size:clamp(16px,4.7vw,19px);color:#ffda8e;
+ display:flex;align-items:center;gap:7px;letter-spacing:-.25px;
+}
+#quietRoot .q-story p{
+ margin:0 auto;text-wrap:balance;max-width:23em;line-height:1.31;color:#c7e4e6;
+ font-size:clamp(14px,3.92vw,16px);
+}
+#quietRoot .q-sky{
+ /* Four 44px rows, a 48px primary action, five flexible gaps and the seam. */
+ max-width:max(212px,calc((var(--room) - 249px - 5 * var(--gap)) * .85714));
+ aspect-ratio:360/420;border-radius:24px;
+ box-shadow:0 0 0 1px #9acae333,0 6px 20px #02142d55;
+}
+#quietRoot .q-tempo{gap:9px}
+#quietRoot .q-tempo>*{flex:1}
+#quietRoot .q-pace{gap:0;border-radius:18px;background:#051a2ca1;box-shadow:inset 0 0 0 1px #95d7ce59}
+#quietRoot .q-pace button{flex:1;color:#adf1de}
+#quietRoot .q-pace output{font-size:17px;min-width:39px}
+#quietRoot .q-toggle{padding:0 10px;background:#142f46;color:#d0e6ed;box-shadow:inset 0 0 0 1px #799da9}
+#quietRoot .q-toggle i{
+ display:inline-grid;place-items:center;flex:none;width:15px;height:15px;
+ border:1.4px solid #b1ccce;border-radius:50%;
+}
+#quietRoot .q-toggle i .pic{width:12px;height:12px;visibility:hidden;stroke-width:3}
+#quietRoot .q-toggle[aria-pressed=true]{color:#ceffea;background:#184650;box-shadow:inset 0 0 0 1px #6dd1bb}
+#quietRoot .q-toggle[aria-pressed=true] i{background:#a7efd3;border-color:transparent;color:#133646}
+#quietRoot .q-toggle[aria-pressed=true] i .pic{visibility:visible}
+#quietRoot .q-music{font-size:clamp(13px,3.64vw,15px)}
+#quietRoot .q-music button{flex:1;max-width:185px}
+#quietRoot .q-music [data-q=purr]{flex-grow:1.4}
+#quietRoot .q-guidance{
+ display:grid;place-items:center;min-height:44px;line-height:1.24;
+ color:#badbdc;text-wrap:balance;max-width:20em;margin:auto;
+}
+#quietRoot .q-controls button{flex:1}
+#quietRoot [data-q=run]{
+ min-height:48px;flex:1.55;font-size:clamp(17px,4.7vw,19px);
+ color:#352c2d;background:linear-gradient(155deg,#ffe49d,#ffc05b);
+ box-shadow:0 3px #b67a46;outline:1.35px dashed #964e2e75;outline-offset:-5px;
+}
+#quietRoot.q-running [data-q=run]{background:#1b4859;color:#fff4d6;box-shadow:0 2px #061828;outline-color:#a1dbd6aa}
+#quietRoot .q-sr{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
+#quietRoot button:focus-visible{outline:2.5px solid #fff5c3!important;outline-offset:1px!important}
+@media(max-width:365px){
+ #quietRoot .q-music button{padding:0 6px;gap:4px}
+ #quietRoot .q-music{gap:5px}
+ #quietRoot .q-tempo{gap:6px}
+}
+@media(max-height:520px){
+ #quietRoot .q-bar{position:sticky;top:0;background:#133647;z-index:1}
+}
+@media(prefers-reduced-motion:reduce){#quietRoot button{transition:none}}
+#quietRoot.q-running .q-sky{
+ max-width:max(218px,calc((var(--room) - 169px - 3 * var(--gap)) * .85714));
+ box-shadow:none;
+}
+#quietRoot.q-running .q-bar{color:#e0e6dc}
+#quietRoot.q-running .q-guidance{font-size:.94em}
+#quietRoot.q-running #modalTitle{color:#ffebbe}
+#quietRoot.q-running [data-q=exit]{opacity:.85}
+@media(prefers-reduced-motion:no-preference){
+ #quietRoot.q-running .q-sky{animation:settle-in .8s cubic-bezier(.15,.83,.3,1)}
+ @keyframes settle-in{from{transform:scale(.97);opacity:.83}to{transform:none;opacity:1}}
+}
+#quietRoot .q-controls [data-q=run]{flex:1.55}
+@media(max-width:350px){#quietRoot .q-controls [data-q=run]{font-size:16px}}
+#quietRoot.four .q-music{display:grid;grid-template-columns:1fr 1fr}
+#quietRoot.four .q-music button{max-width:none}
+#quietRoot.four .q-pet{max-width:max(188px,calc((var(--room) - 306px - 4 * var(--gap)) * 1.2727))}
+#quietRoot .q-music button{padding-inline:6px}
+#quietRoot .q-music button[data-q=music]{flex-grow:1.1}
+@media(max-width:350px){#quietRoot .q-music button{font-size:12px;padding-inline:3px}}
