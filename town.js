@@ -126,18 +126,42 @@ function lum(c,x,y,r,alpha){
  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,202,81,'+alpha+')');g.addColorStop(1,'#ffae4300');
  c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
 }
+// In the illustration the lamp is behind the gallery, under a circular
+// roof 37.5 units across and 22.4 deep. Rotate in the horizontal plane
+// *before* projecting it. A sweep away from us goes behind the cap.
+function lighthouse(c,t){
+ const a=t*.69-.14,dx=cos(a),dy=sin(a);
+ c.save();c.translate(-5.25,-94.5);
+ c.save();
+ c.beginPath();c.rect(-172,-106,344,212);
+ c.moveTo(18.6,-7.1);c.ellipse(0,-7.1,18.6,11.9,0,0,2*PI);
+ c.clip('evenodd');
+ c.beginPath();c.rect(-172,-106,344,212);
+ c.moveTo(2.95,-19.5);c.arc(0,-19.5,2.95,0,2*PI);c.clip('evenodd');
+ c.save();c.scale(1,.596);c.rotate(a);
+ const gradient=(reach,near,mid)=>{
+  const g=c.createLinearGradient(11,0,reach,0);
+  g.addColorStop(0,near);g.addColorStop(.45,mid);g.addColorStop(1,'#fffbb600');
+  return g
+ };
+ Art.draw(c,'M12 -8L148 -42Q166 0 148 42L12 8Z',gradient(153,'#fff7a955','#ffea9625'));
+ Art.draw(c,'M12 -4.5L138 -29Q147 0 138 29L12 4.5Z',gradient(140,'#fffec7d8','#fff5bc66'));
+ Art.draw(c,'M12 -2L133 -12L133 12L12 2Z',gradient(131,'#fffdea8a','#fffbca2a'));
+ c.restore();
+ const x=dx*14.7,y=dy*8.7;
+ lum(c,x,y,19,.52);
+ if(dy>0)circ(c,x,y,4.5,'#fffddd',null,0,3.3);
+ c.restore();
+ // A little reflected light on the copper roof.
+ lum(c,x,y,13,.13+.24*max(0,dy));
+ c.restore()
+}
 function streetLife(c,n,d,t){
  c.save();c.translate(n.x,n.y);
  const phase=t*.87+n.id*2.6;
  if(d.open){
   lum(c,0,-28,19,.19+.055*sin(phase));
-  if(n.id===2){
-   const a=sin(.91*t);
-   c.save();c.translate(-6,-94);c.scale(a,1);
-   const glow=c.createLinearGradient(0,0,116,0);
-   glow.addColorStop(0,'#fff8a6b8');glow.addColorStop(1,'#fff7ba00');
-   Art.draw(c,'M0 -3L116 -19L116 18L0 4Z',glow);c.restore()
-  }
+  if(n.id===2)lighthouse(c,t);
   if(n.id===0||n.id===1||n.id===6||n.id===9){
    const x=(n.id===6?24:n.id===9?28:26)*n.side,y=n.id===6?-101:n.id===9?-105:-110;
    for(let i=0;i<4;i++){
@@ -278,6 +302,117 @@ function air(width,margin,height,reduced){
  return {flit,stir}
 }
 
+// Six softly joined cloud silhouettes, lit from the same upper left as
+// the rooftops. Each row carries the sunlight of a different district.
+const mist=typeof Image==='undefined'?null:new Image();
+if(mist)mist.src='clouds.webp?v=10';
+const wispsReady=()=>!!mist&&mist.complete!==false&&(mist.naturalWidth||mist.width)===1500;
+const zoneTitles=['Гавань','Холмы','Центр','Высоты'];
+const tagY=316;
+const skies=['','#9cc4d8','#c7b6cd','#8a98c6'];
+const lifted=new WeakMap();
+function skyTag(c,page){
+ const ink='#493139',text='Откроется после уровня '+(100+(page-1)*300);
+ c.font='700 13px Round,sans-serif';
+ const size=min(13,13*245/max(1,c.measureText(text).width)),w=max(207,32+Math.round(c.measureText(text).width*size/13));
+ const left=-w*.5;
+ box(c,left+1,-26,w,61,20,'#33417751');
+ box(c,left,-31,w,61,20,'#965a41');
+ box(c,left,-34,w,60,20,Art.grad(c,-34,26,'#fff7de','#ffe9be'),'#fffce4',1.8);
+ c.save();c.setLineDash([3,3]);box(c,left+4,-30,w-8,52,16,null,'#b8784c95',.85);c.restore();
+ sticker(c,zoneTitles[page],0,-10,18.5,ink);
+ sticker(c,text,0,9,size,ink);
+ const dx=12+c.measureText(zoneTitles[page]).width*.715;
+ glint(c,dx,-11,4.5,'#db8951');glint(c,-dx,-11,4.5,'#db8951');
+ // A brass cat padlock, fastened into the edge of the fabric.
+ c.translate(0,-36);
+ const loop='M-8 -5V-12C-8 -23 8 -23 8 -12V-5';
+ Art.draw(c,loop,null,'#7e4332',7);
+ Art.draw(c,loop,null,'#f1ad52',4.1);
+ Art.draw(c,'M-9 -8V-13Q-9 -18 -3 -19',null,'#fff0ab',1.4);
+ const head='M-14 4Q-15 1 -13 -10Q-13 -14 -9 -12L-5 -8Q0 -9 5 -8L9 -12Q13 -14 13 -10Q15 1 14 4C13 15 -13 15 -14 4Z';
+ Art.draw(c,head,'#ce7138','#83402d',1.8);
+ c.translate(0,-1.8);Art.draw(c,head,Art.grad(c,-12,12,'#ffde80','#ffac47'),'#84412b',1.5);
+ Art.draw(c,'M-11 -4L-11 -9L-8 -6M11 -4L11 -9L8 -6','#de703c');
+ Art.draw(c,'M-8 -3Q-6 -5 -4 -5',null,'#fff5c5',1.85);
+ circ(c,0,.4,3.25,'#743e36');
+ Art.draw(c,'M-1.7 2H1.7L2.4 6Q0 6.6 -2.4 6Z','#743e36')
+}
+function fog(opt,margin){
+ const {districts,album,reduced}=opt;
+ const hidden=zoneTitles.map((_,p)=>p>0&&districts.slice(3*p,3*p+3).every(d=>!d.open));
+ // Only part the clouds once, on the first visit after a district opens.
+ // Keep no player data here. The key only lasts as long as this session.
+ const old=album&&lifted.get(album);
+ const waiting=hidden.map((isLocked,p)=>!reduced&&!isLocked&&(old?.[p]||false));
+ const starts=[],progress=hidden.map(isLocked=>isLocked?0:1);
+ const pending=hidden.map((locked,p)=>locked||waiting[p]);
+ if(album)lifted.set(album,pending);
+ const layers=[];
+ const spread=236;
+ for(let page=3;page>0;page--){
+  if(!pending[page])continue;
+  let seed=14437+page*487;
+  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const start=adj(page),banks=[];
+  const add=(x,y,s,opacity,ratio)=>{
+   const key=rnd()*6.28,id=Math.floor(rnd()*6),w=s*ratio*100;
+   if(x-w>W+min(margin,spread)+10||x+w<-min(margin,spread)-10)return;
+   banks.push({x,y:y+start,s,w,opacity,key,id})
+  };
+  for(let row=0;row<6;row++){
+   const y=59+row*94;
+   for(let j=-2;j<=3;j++){
+    const x=90+193*j-89*(row%2)+rnd()*54-27;
+    const s=1.06+rnd()*.61;
+    add(x,y+(rnd()-.5)*42,s,.92+rnd()*.08,.89+rnd()*.4);
+    if(rnd()>.32)add(x-83+rnd()*152,y+31+rnd()*19,.31+rnd()*.55,.96,1+rnd()*.4);
+   }
+  }
+  layers.push({start,page,banks})
+ }
+ function paint(c,t,top,height,opacity){
+  const end=top+height;
+  for(const {start,page,banks} of layers){
+   if(!pending[page]||end<start-60||top>start+LENGTH+60)continue;
+   if(waiting[page]){
+    if(starts[page]===undefined&&end>start+84&&top<start+LENGTH-84)starts[page]=t;
+    progress[page]=starts[page]===undefined?0:ease((t-starts[page])/1.43);
+    if(progress[page]===1){pending[page]=false;continue}
+   }
+   const u=progress[page],wash=skies[page];
+   c.save();c.globalAlpha=1-u;
+   c.save();c.translate(W/2,start+LENGTH*.5);c.scale(1,.704);
+   const g=c.createRadialGradient(0,0,0,0,0,W/2+spread);
+   g.addColorStop(0,wash+'f0');g.addColorStop(.8,wash+'eb');
+   g.addColorStop(.92,wash+'b1');g.addColorStop(1,wash+'00');
+   c.fillStyle=g;c.fillRect(-W/2-spread,-424,W+2*spread,848);
+   c.restore();
+   const loaded=wispsReady();
+   for(const {x,y,s,w,id,key,opacity:a} of banks){
+    if(end<y-62*s||top>y+58*s)continue;
+    const dx=sin(t*.17+key)*8+u*(x<188?-1:1)*(90+78*s),dy=cos(t*.35+key)*2.2;
+    c.globalAlpha=a*(1-u);
+    if(loaded)c.drawImage(mist,id*250,(page-1)*130,250,130,x+dx-w,y+dy-s*55.5,2*w,104*s);
+    else{
+     // Keep the map legible while the cloud atlas decodes or on a failed download.
+     const shade=c.createLinearGradient(0,y-32*s,0,y+33*s);
+     shade.addColorStop(0,'#fffcec');shade.addColorStop(1,wash);
+     circ(c,x+dx,y+dy,w*.88,shade,null,0,32*s);
+     circ(c,x+dx+w*.16,y+dy-13*s,w*.5,shade,null,0,39*s)
+    }
+   }
+   c.restore();
+   if(!opacity||!hidden[page])continue;
+   const y=start+tagY;
+   if(end<y-68||top>y+36)continue;
+   c.save();c.globalAlpha=opacity;c.translate(W/2,y);
+   skyTag(c,page);c.restore()
+  }
+ }
+ return {paint,hidden,progress}
+}
+
 function mount(el,opt){
  stop();
 
@@ -286,7 +421,9 @@ function mount(el,opt){
  const H=min(990,max(270,Math.round(Number(opt.height)||550)));
  const above=opt.above||0,below=opt.below||0,START=above?-above:0,END=4*LENGTH-H+below;
  const bound=y=>max(START,min(END,y));
+ const clouds=fog(opt,margin);
  function homeView(page){
+  if(clouds.hidden[page])return bound(adj(page)+tagY-13-(H+above-below)*.5);
   const n=nodes.find(q=>q.page===page&&opt.districts[q.id].current);
   const mid=adj(page)+(LENGTH-H)*.5;
   let center=H>=600?(page===0?END:page===3?START:mid):page===0?END:mid;
@@ -315,6 +452,7 @@ function mount(el,opt){
  const districtAt=y=>3-max(0,min(3,Math.floor(y/LENGTH)));
  const unlisten=afterLoad(()=>{dirty=true;request()});
  const refont=()=>{if(!ended){dirty=true;request()}};
+ if(!wispsReady())mist?.addEventListener?.('load',refont,{once:true});
  document.fonts?.ready?.then(refont);
  const ripples=[];
  let lastCue=-Infinity;
@@ -358,15 +496,16 @@ function mount(el,opt){
   seascape(ctx,margin,width,top,H);
   tide(ctx,top,H,width,margin,t);
   for(const n of nodes){
-   if(n.y<top-40||n.y>top+H+158)continue;
+   if(n.y<top-40||n.y>top+H+(n.id===2?192:158))continue;
    streetLife(ctx,n,opt.districts[n.id],t)
   }
   skyLife.flit(ctx,t,top,cursor);
   crowd.paint(ctx,t,top,cursor,H);
+  clouds.paint(ctx,t,top,H,opacity);
   if(opacity>0){
    for(const n of nodes){
-    if(n.y<top-30||n.y>top+H)continue;
-    ctx.save();ctx.globalAlpha=opacity;
+    if(clouds.hidden[n.page]||n.y<top-30||n.y>top+H)continue;
+    ctx.save();ctx.globalAlpha=opacity*clouds.progress[n.page];
     ctx.translate(n.x,n.y+15);plaque(ctx,opt.districts[n.id],crowd,n);ctx.restore()
    }
   }
@@ -384,6 +523,12 @@ function mount(el,opt){
  };
  const world=a=>({x:a.x,y:a.y+settle(view)});
  function hit(q){
+  const page=districtAt(q.y);
+  if(clouds.progress[page]<.35&&!clouds.hidden[page])return;
+  if(clouds.hidden[page]){
+   if(showSigns&&abs(q.x-W/2)<119&&abs(q.y-adj(page)-tagY+13)<46)return {fn:opt.onDistrict,id:page*3};
+   return
+  }
   const r=max(25,22*width/el.getBoundingClientRect().width);
   if(showSigns)for(const n of nodes)if(abs(q.x-n.x)<=88&&abs(q.y-n.y-13)<19){
    const close=crowd.hit(q.x,q.y,18);
@@ -446,7 +591,7 @@ function mount(el,opt){
   if(!action.moved||e.timeStamp-action.at>70||reduced)glide=0;
   clear();
   if(tap&&q)q.fn(q.id);
-  else if(tap)spark(world(a));
+  else if(tap&&clouds.progress[districtAt(world(a).y)]>=.35)spark(world(a));
   else request()
  }
  function wheel(e){
@@ -497,7 +642,7 @@ function mount(el,opt){
  if(!reduced)request();
  cleanup=()=>{
   ended=true;
-  unlisten()
+  unlisten();mist?.removeEventListener?.('load',refont)
   cancelAnimationFrame(frame);
   document.removeEventListener('visibilitychange',visibility);
   for(const k in events)el.removeEventListener(k,events[k]);

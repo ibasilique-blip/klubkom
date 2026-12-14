@@ -2,7 +2,7 @@
 // Keep each GitHub Pages project isolated on a shared host.
 const ROOT = self.registration.scope;
 const PREFIX = 'klubkom:' + ROOT + ':';
-const CACHE = PREFIX + 'v9-cc473f7f997f';
+const CACHE = PREFIX + 'v10-d65d1210a911';
 const FILES = [
   "apple-touch-icon.png",
   "art.js?v=9",
@@ -47,11 +47,14 @@ const FILES = [
   "beacon.webp?v=9",
   "breath.js?v=9",
   "cards.js?v=9",
-  "charms.js?v=9",
-  "engine.js?v=9",
+  "charms.js?v=10",
+  "clouds.webp?v=10",
+  "encore.css?v=10",
+  "encore.js?v=10",
+  "engine.js?v=10",
   "fabric.js?v=9",
   "game.css?v=9",
-  "game.js?v=9",
+  "game.js?v=10",
   "grand.js?v=9",
   "harbour.js?v=9",
   "icon-192.png",
@@ -60,16 +63,20 @@ const FILES = [
   "index.html",
   "install.js",
   "life.js?v=9",
+  "loom.css?v=10",
+  "loom.js?v=10",
   "manifest.webmanifest",
   "map.webp?v=9",
   "nunito.ttf",
+  "pocket.css?v=10",
+  "pocket.js?v=10",
   "quiet.css?v=9",
   "quiet.js?v=9",
   "residents.js?v=9",
   "sky.webp?v=9",
   "soul.js?v=9",
   "sound.js?v=9",
-  "town.js?v=9",
+  "town.js?v=10",
   "ui.js?v=9"
 ].map(file => new URL(file, ROOT).href);
 const HOME = new URL('index.html', ROOT).href;

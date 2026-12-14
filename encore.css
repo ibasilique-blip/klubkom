@@ -1,0 +1,202 @@
+/* The illustrated sky runs right to the top edge. The paper under the
+   lettering and the lip of the canvas are the same piece of cream cloth. */
+#paper:is([data-mode=result],[data-mode=hardWin]){
+  padding:0;
+  max-width:394px;
+  background:#fff2d5;
+  border:2px solid #ffedbf;
+  border-radius:30px 30px 26px 26px;
+  box-shadow:0 4px 0 #c6895b,0 6px 0 #62374a,0 18px 46px #00152f8c;
+  outline:none;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+}
+.encore{
+  --ornament:#a45336;
+  --word:#763348;
+  --inset:clamp(14px,4.85vw,22px);
+  color:#45333c;
+  background:linear-gradient(#fff2d5 61%,#ffedc8);
+  padding-bottom:10px;
+  position:relative;
+}
+.enc-hug{--ornament:#475d80;--word:#304770}
+.enc-hard.enc-win{--ornament:#9e402b;--word:#863146}
+.enc-story,.enc-caption,.enc-controls{min-width:0}
+.enc-view{
+  display:block;
+  width:100%;
+  padding:0;
+  line-height:0;
+  border-radius:26px 26px 0 0;
+  overflow:hidden;
+  isolation:isolate;
+}
+#paper .enc-view:focus-visible{outline:3px dashed #ffdf76;outline-offset:-8px}
+.enc-view:active{transform:none}
+#encoreCat{display:block;width:100%;height:auto;aspect-ratio:380/236}
+.enc-caption,.enc-controls{padding-inline:var(--inset)}
+.enc-meta{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  align-items:center;
+  gap:4px 10px;
+  font-size:clamp(13px,3.65vw,15px);
+  line-height:1.22;
+  text-wrap:balance;
+  color:var(--ornament);
+  font-variant-numeric:tabular-nums;
+}
+.enc-meta:empty{display:none}
+.enc-rank{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  gap:5px;
+  min-height:23px;
+  padding:3px 9px;
+  border-radius:8px 7px 9px 6px;
+  color:#45323b;
+  background:#f5dfba;
+  background:color-mix(in srgb,var(--tint) 24%,#fff8da);
+  border:1px solid #63344938;
+  box-shadow:0 1px #6030442b;
+  font-size:13px;
+  line-height:1.1;
+}
+.enc-rank .pic{
+  color:var(--tint);
+  width:15px;
+  height:15px;
+  transform:rotate(-10deg);
+  filter:drop-shadow(0 1px 0 #7640449e);
+}
+#paper .encore #modalTitle{
+  max-width:100%;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+  color:var(--word);
+  font-size:clamp(22px,6.75vw,29px);
+  letter-spacing:-.032em;
+  line-height:1.12;
+  font-weight:700;
+  -webkit-text-stroke:.025em;
+  margin:8px auto 7px;
+}
+.enc-line p{
+  font-size:clamp(15px,4.05vw,16.5px);
+  line-height:1.31;
+  max-width:34ch;
+  color:#49363e;
+  text-wrap:balance;
+  margin:0 auto;
+}
+.enc-line p+p{margin-top:5px}
+.enc-line p:not(:first-child){font-size:14px;color:#693e34}
+.enc-controls{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:11px 8px;
+  margin-top:14px;
+}
+.enc-stats{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:10px;
+  flex-basis:100%;
+  text-wrap:balance;
+  color:var(--ornament);
+  font-variant-numeric:tabular-nums;
+  font-size:14px;
+  line-height:1.23;
+}
+.enc-stats:before,.enc-stats:after{
+  content:'';
+  min-width:12px;
+  max-width:56px;
+  flex:1;
+  opacity:.52;
+  border-top:1.5px dashed currentColor;
+}
+#paper .encore .enc-controls>.action,
+#paper .encore .enc-controls>.actions{
+  width:100%;
+  flex:0 0 100%;
+  margin:0;
+}
+#paper .encore .enc-controls>.action{
+  position:relative;
+  min-height:50px;
+  font-size:clamp(16px,4.68vw,19px);
+  text-wrap:balance;
+  padding:11px 16px;
+  border:1.65px solid #ad5a37;
+  border-radius:17px 20px 16px 19px;
+  background:linear-gradient(#ffe694,#ffc859 63%,#ffb454);
+  box-shadow:0 3px #ad573e,inset 0 2px #fff6ca;
+  outline:1.5px dashed #8e453680;
+  outline-offset:-6px;
+  color:#512d34;
+}
+#paper .encore .enc-controls>.action.minor{
+  min-height:46px;
+  font-size:clamp(15px,4.11vw,17px);
+  background:linear-gradient(#dcf2df,#bde5cd);
+  color:#1a454d;
+  border-color:#659787;
+  box-shadow:0 2px #659787,inset 0 2px #f0ffd7;
+  outline-color:#29645456;
+}
+#paper .encore .enc-controls>.action small{
+  display:block;
+  font-size:13px;
+  line-height:1.17;
+  text-wrap:balance;
+  margin-top:3px;
+}
+#paper .encore .enc-controls>.action:active{box-shadow:none;transform:translateY(2px)}
+#paper .encore .actions .flat,#paper .encore .enc-controls>.flat{
+  min-height:44px;
+  padding:5px;
+  font-size:clamp(14px,3.8vw,16px);
+  line-height:1.15;
+  text-wrap:balance;
+  text-decoration-color:#425d5669;
+}
+#paper .encore .enc-controls>button:focus-visible{
+  outline:2.5px solid #075064;
+  outline-offset:2px;
+}
+#paper .encore .enc-controls>.flat:last-child:first-of-type{min-width:100%}
+#paper .encore .actions .flat{flex:1}
+#paper .encore .enc-controls>.flat{flex:1 0 auto;max-width:100%}
+#paper .encore .enc-controls>:last-child.action{margin-bottom:9px}
+@media(max-height:710px),(max-width:355px){
+  .encore{padding-bottom:4px}
+  .enc-controls{gap:8px 5px;margin-top:8px}
+  .enc-meta,.enc-stats{font-size:13px}
+  .enc-line p{line-height:1.24;font-size:15px}
+  #paper .encore #modalTitle{font-size:clamp(21px,6.2vw,25px);margin:6px auto}
+  #paper .encore .enc-controls>.action{min-height:45px;padding-block:8px}
+  #paper .encore .enc-controls>.action.minor{min-height:44px;padding-block:8px}
+}
+@media(min-width:600px) and (max-height:560px){
+  #paper:is([data-mode=result],[data-mode=hardWin]){max-width:780px}
+  .encore{display:grid;grid-template-columns:1fr 1fr;--inset:14px;align-items:center;padding-bottom:0}
+  .enc-story{align-self:start;padding-bottom:16px}
+  .enc-view{border-radius:0 0 20px 0}
+  .enc-caption{padding-right:4px}
+  .enc-controls{margin:0;padding-block:16px}
+  #paper .encore #modalTitle{font-size:22px}
+  .enc-line p{font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #paper.open .enc-caption{animation:encFold .32s ease-out both}
+  #paper.open .enc-stats{animation:encFold .34s .06s ease-out both}
+  @keyframes encFold{from{opacity:.32;transform:translateY(7px)}to{opacity:1;transform:none}}
+}

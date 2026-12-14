@@ -264,7 +264,147 @@ const hardLimits=[
  [23],[16],[14],[19],[21],[17],[19,10],[14,9],[21],[17],
 // HARD END
 ];
-function levelFor(i,hard=false){
+// The first century preserves the original board numbers for old saves.
+// The town's hundred residents arrive across ten books. Only the book
+// and the local board number are required to reconstruct the puzzle.
+const books=[
+ {name:'Город у моря',hint:'Собери первые 100 стежков и проводи домой 19 котят Гавани.'},
+ {name:'Зеркальный пруд',hint:'Поймай звезду прыжком. Вторая появится в отражении места, где ты отпустишь нить.'},
+ {name:'Сад росы',hint:'Чередуй цветок и звезду. Цветок полей обычным броском, а звезду подхвати прыжком.'},
+ {name:'След на воде',hint:'Каждый бросок переносит звезду на зеркальное место. Направь туда прыжок.'},
+ {name:'Плавучие огни',hint:'Каждый бросок сдвигает огни. Прицелься нитью, пока они стоят на месте.'},
+ {name:'Лоскутные ворота',hint:'Прыгни слева или справа от центра. Пуговица с этой стороны отстегнётся и освободит проход.'},
+ {name:'Изнанка ветра',hint:'Прыжок опускает дальний край простыни. Следи за пунктиром, чтобы скатиться к паре.'},
+ {name:'Хоровод',hint:'После прыжка бубенчики сдвигаются по кругу. Коснись нитью каждого по номеру.'},
+ {name:'Лунный прилив',hint:'После каждого броска цветок и звезда сменяют друг друга. Поливай цветок броском или лови звезду прыжком.'},
+ {name:'Большая вышивка',hint:'Соедини знакомые узоры. Проверь, что изменит твой следующий бросок или прыжок.'}
+];
+// Packed as encounter rank * 65536 + layout trial * 64 + move budget.
+// The identifier of one board never affects generation of another.
+const trails=[
+// ROUTES BEGIN
+ 460,78,17,17,17,80,82,11,12,463,15,23,145,332,16,206,210,18,214,267,
+ 206,13,13,85,83,465,402,405,18,460,141,143,81,461,469,271,146,23,400,338,
+ 404,84,83,19,23,209,335,1035,11,18,597,84,82,84,210,150,279,209,399,17,
+ 21,337,276,410,16,214,850,65940,274,149,525,276,403,272,724,468,23,659,83,462,
+ 21,726,65616,465,19,210,335,722,341,211,728,333,84,14,148,22,341,333,529,131226,
+ 402,273,19,209,404,271,212,398,20,270,213,16,404,13,845,337,18,209,20,212,
+ 85,146,19,340,152,16,342,17,214,209,144,20,406,214,213,17,601,144,87,20,
+ 84,87,339,143,854,20,14,80,336,1043,276,84,271,338,65747,280,21,87,274,19,
+ 537,212,786,89,407,212,529,65684,473,1302,467,25,851,20,405,214,84,465,216,215,
+ 340,24,131095,24,276,17,408,213,23,20,406,468,722,25,791,345,23,25,154,131095,
+ 269,86,141,210,19,207,17,589,19,273,210,275,1554,530,81,144,85,19,722,83,
+ 83,82,82,467,23,403,21,597,141,333,463,17,213,17,80,148,406,276,15,18,
+ 719,146,19,149,403,19,149,141,13,17,17,338,20,276,65684,531,595,15,145,209,
+ 26,20,341,539,85,146,273,66261,469,25,20,217,534,16,16,343,17,18,24,25,
+ 337,409,131283,80,20,88,273,465,17,401,23,18,535,599,273,534,18,660,26,131285,
+ 15,77,18,81,207,336,593,339,338,276,341,145,18,270,13,274,85,15,24,13,
+ 13,269,534,599,85,589,212,21,589,146,13,79,335,463,20,463,81,83,77,207,
+ 597,85,65558,144,24,86,20,83,78,151,401,19,86,1238,65689,85,530,145,88,337,
+ 20,148,18,278,213,213,146,131229,659,277,20,793,404,277,84,148,17,23,88,19,
+ 22,281,196762,18,399,17,344,212,19,406,531,86,144,80,82,20,278,341,278,197399,
+ 464,462,144,402,146,83,146,405,206,78,84,18,343,209,463,16,531,80,18,152,
+ 144,147,148,18,16,83,147,278,86,591,83,84,84,659,147,208,213,20,465,81,
+ 82,145,66197,20,25,82,82,82,14,464,18,150,145,216,66132,275,21,339,91,150,
+ 402,402,19,152,339,24,19,131293,338,1811,83,18,20,339,80,272,281,21,276,18,
+ 658,84,131093,18,976,533,339,21,339,20,23,208,213,339,403,18,18,18,20,196632,
+ 273,19,403,18,22,83,214,22,145,17,146,217,86,210,145,206,338,212,84,530,
+ 210,727,86,470,21,536,405,86,272,82,15,82,16,80,20,343,534,83,18,16,
+ 22,21,66009,20,82,89,82,530,147,788,214,466,80,152,65684,27,87,19,407,211,
+ 18,83,789,472,279,848,16,131485,26,84,277,216,601,18,530,18,25,88,24,152,
+ 1298,212,196700,340,146,215,410,18,278,210,346,657,20,215,154,22,19,16,155,196824,
+ 20,209,81,85,79,208,341,338,205,146,143,598,151,337,17,77,19,209,17,82,
+ 13,15,79,344,597,146,536,86,83,15,143,66004,401,337,79,467,22,22,16,1169,
+ 277,466,65688,83,272,337,209,80,80,280,913,408,336,84,133075,17,145,21,147,337,
+ 17,19,26,276,335,402,16,131805,404,657,271,81,1047,20,528,81,344,145,409,273,
+ 786,275,197016,15,207,17,211,150,89,88,539,336,80,25,24,154,90,16,24,262233,
+ 341,207,466,534,81,83,149,148,274,208,90,86,25,20,592,212,154,407,793,342,
+ 402,65618,404,85,149,20,213,339,83,79,17,65745,787,401,210,593,535,20,16,594,
+ 786,21,131226,83,21,347,208,146,212,593,789,403,20,24,131096,539,23,277,924,471,
+ 211,21,155,1051,83,24,660,196891,404,22,276,24,470,343,469,473,91,23,219,82,
+ 23,85,196700,593,145,23,150,83,24,412,156,658,82,148,91,87,218,85,26,263771,
+ 84,15,271,856,65681,275,212,784,143,1108,472,153,65623,79,399,913,17,145,214,530,
+ 335,66128,147,17,82,86,25,153,18,17,919,131098,730,84,151,87,534,19,145,529,
+ 86,22,131099,403,26,857,84,145,17,86,85,220,534,536,196700,662,215,275,25,474,
+ 283,28,1500,668,152,88,21,196765,540,149,147,536,987,276,89,282,284,789,88,407,
+ 85,1114,262235,343,531,90,21,858,89,154,3547,275,88,535,469,92,155,85,90,262873,
+// ROUTES END
+];
+function expedition(i,b){
+ const code=trails[(b-1)*100+i]||32, trial=Math.floor(code/64)%1024, rank=Math.floor(code/65536);
+ let seed=(Math.imul(101+b*100+i,0x452423ab)^Math.imul(1+trial,0xc2b2ae35))>>>0;
+ const rand=n=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0,Math.floor(seed/4294967296*n));
+ const jitter=n=>rand(n*2+1)-n;
+ const swap=rand(2),flip=x=>swap?W-x:x;
+ const starts=[0,7,13,19,28,37,46,55,64,73,82,91];
+ const chapter=starts.reduce((a,n,j)=>n<=i?j:a,0),j=i-starts[chapter];
+ const final=j===(chapter===0?6:chapter<3?5:8), rest=j===0||j===6&&!final;
+ const step=Math.floor(i/25),heat=+final+(j>=3&&!rest?1:0);
+ const target=5+Math.floor((b+1)/3)+Math.floor(step/2)+heat+(i===99?2:0)+(b===9&&i>27?1:0);
+ const rows=rank>=2?[0,0,10,11,12][rank]:Math.min(12,target);
+ const l={...levels[i],book:b,stars:[],pins:[],start:[],seq:'',moves:code%64,rows,rule:'',moon:false};
+ delete l.rail;delete l.lamps;
+ // A new technique has a quiet opening. Later districts pair it with
+ // different old techniques. The last book is an interleaved examination.
+ const main=b<9?b:[1,2,3,4,5,6,7,8,3,5,8,7][chapter];
+ const mirror=main===1,dew=main===2,trace=main===3,tidal=main===8;
+ const drift=main===4||b>=8&&[1,5,8,10].includes(chapter)&&main!==7;
+ const gates=main===5||b===9&&[0,2,6,9,11].includes(chapter);
+ const inverse=main===6||b===9&&[1,3,7,8,11].includes(chapter);
+ const circle=main===7;
+ const rules=[main,...(gates&&main!==5?[5]:[]),...(inverse&&main!==6?[6]:[]),...(drift&&main!==4?[4]:[])];
+ Object.assign(l,{mirror,dew,trace,drift,gates,inverse,circle,tidal,main,
+  tip:rules.map(n=>books[n].hint).join(' ')});
+ const sheet=inverse||chapter>0&&[1,3,5,7,9,11].includes(chapter)&&(!gates||b===9)&&(j%3!==0||final);
+ if(sheet)l.rail=[102+jitter(13),242+jitter(13),234+jitter(8),rand(3)-1];
+ if(gates)l.pins=[[sheet?39:91+jitter(12),208+jitter(7),sheet?15:20],[sheet?305:253+jitter(12),216+jitter(9),sheet?15:20]];
+ else if(chapter>0&&!rest&&(chapter%3!==1||final)){
+  const px=sheet?40:91+jitter(23);
+  l.pins.push([flip(px),217+jitter(12),sheet?15:17+rand(4)]);
+  if(!sheet&&(j>=4||final))l.pins.push([flip(249+jitter(13)),210+jitter(8),17]);
+ }
+ const withLights=drift||circle||rank>=3||chapter>0&&(chapter%3===2||chapter>=5&&!rest&&j%2||b===9&&final);
+ if(withLights){
+  const n=circle||drift?Math.min(5,2+Math.floor((step+1)/2)+heat+(rank>=3?1:0)):2+Number(final&&b>2||rank>=3);
+  const shape={
+   2:[[111,153],[233,153]],3:[[95,157],[172,122],[249,157]],
+   4:[[90,134],[198,128],[252,166],[144,174]],
+   5:[[79,136],[172,122],[265,136],[215,175],[128,175]]
+  };
+  l.lamps=shape[n].map(([x,y])=>[flip(x+jitter(8)),y+jitter(5)]);
+  if(circle||drift)l.anchor=l.lamps.map(v=>v.slice());
+  if(circle)l.rule='tune';
+ }
+ if(!circle&&(mirror||dew||trace||tidal||j>0||chapter>0)){
+  const n=mirror||dew?(step>=2||heat?4:2):trace?2+Number(heat>0)+Number(step>=2):tidal?3+Number(heat>0)+Number(step>=2):1+Number(heat>0)+Number(step>=2);
+  for(let k=0;k<n;k++)l.stars.push(flip((mirror&&k===2?222:k%2?234:110)+jitter(27)));
+  if(dew||tidal)l.rule='rain';
+  else if(!mirror&&!trace)l.rule=['','post','wind','rain'][chapter%4];
+ }
+ // A flower occupies the drop lane at y=132. Leave its whole aiming
+ // ring clear even while the lanterns drift across the basket.
+ if(l.rule==='rain'&&l.lamps){
+  const n=l.lamps.length;
+  l.lamps=l.lamps.map((_,k)=>[flip(Math.round(78+k*188/(n-1))+jitter(3)),176+jitter(1)]);
+  if(l.drift)l.anchor=l.lamps.map(v=>v.slice());
+  for(const p of l.pins)p[1]=Math.max(p[1],218);
+ }
+ l.laundry=!!sheet;l.beacon=!!l.lamps;
+ const bottom=[0,1,2,3,4],upper=[0,1,2];
+ for(const x of [35,106,177,248,313])l.start.push([x+jitter(8),bottom.splice(rand(bottom.length),1)[0]]);
+ for(const x of [58,171,285])l.start.push([x+jitter(14),upper.splice(rand(upper.length),1)[0]]);
+ const opening=rand(3);
+ l.start.find(a=>a[1]===opening+1).push(1);
+ if(j%4!==3||b<4){const second=1+(opening+1+rand(2))%3;l.start.find(a=>a[1]===second).push(1)}
+ l.seq=String(opening);
+ while(l.seq.length<36){
+  const k=String([0,0,1,1,2][rand(5)]);
+  if(!l.seq.endsWith(k+k))l.seq+=k;
+ }
+ return l;
+}
+function levelFor(i,hard=false,book=0){
+ if(book&&levels[i]&&Number.isInteger(book)&&books[book])return expedition(i,book);
  const l=levels[i];
  if(!l||!hard||!hardLimits[i])return l;
  const [moves,rows]=hardLimits[i];
@@ -339,8 +479,9 @@ function countLights(mask){
  return n
 }
 class Board {
- constructor(i=0,emit=()=>{},hard=false){
-  this.stage=i; this.hard=!!hard; this.level=levelFor(i,this.hard); this.emit=()=>{}; this.id=0; this.list=[]; this.rows=[]; this.stars=0;this.lit=0;
+ constructor(i=0,emit=()=>{},hard=false,book=0){
+  this.book=Number.isInteger(book)&&books[book]?book:0;this.imprint=0;this.gates=0;
+  this.stage=i; this.hard=!this.book&&!!hard; this.level=levelFor(i,this.hard,this.book); this.emit=()=>{}; this.id=0; this.list=[]; this.rows=[]; this.stars=0;this.lit=0;
   this.pins=this.level.pins.map(([x,y,r])=>({x,y,r,vx:0,vy:0,pin:true})); this.t=0;
   this.sheet=this.level.rail?setRail({impact:0},this.level.rail,this.level.rail[3]):null;
   this.gift=0;this.turn=0;this.next=0;this.block=0;this.end='';this.danger=0;this.chain=0;this.maxChain=0; this.flying=null;this.link=null;this.pending=false;
@@ -357,9 +498,56 @@ class Board {
    while(a.length)this.queue.push(a.splice(Math.floor(this.random()*a.length),1)[0]);
   }
  }
+ syncBook(){
+  const l=this.level;
+  if(l.dew||l.tidal)l.rule=(l.dew?this.stars:this.turn)%2?'':'rain';
+  if(l.gates&&this.gates)this.pins=this.pins.filter(p=>!(this.gates&(p.x<W/2?1:2)));
+  if(l.drift){
+   const dx=[0,21,32,21,0,-21,-32,-21][this.turn%8];
+   for(let i=0;i<l.lamps.length;i++)l.lamps[i][0]=l.anchor[i][0]+dx;
+  }
+  if(l.circle){
+   const hops=this.rows.reduce((n,r)=>n+Number(!r.bonus),0);
+   for(let i=0;i<l.lamps.length;i++)l.lamps[i]=l.anchor[(i+hops)%l.lamps.length];
+  }
+ }
+ bookHint(){
+  const l=this.level,star=this.star!==undefined,link=!!this.link;
+  if(!this.book)return null;
+  if(l.circle&&this.lightCount<l.lamps.length&&!link)return ['Хоровод · № '+(this.lightCount+1),'После прыжка номера сдвинутся'];
+  if(l.drift&&this.lightCount<l.lamps.length&&!link&&l.rule!=='rain'){
+   const right=[0,1,6,7].includes(this.turn%8);
+   return ['Плавучие огни',right?'Бросок сдвинет огни вправо':'Бросок сдвинет огни влево'];
+  }
+  if(l.dew&&star){
+   if(l.rule==='rain'&&!link)return this.starHit()?['Капля на цветке','Отпусти, появится звезда']:['Сначала цветок','Брось котёнка прямо над ним'];
+   if(l.rule!=='rain'&&!link)return ['Теперь звезда','Собери пару для прыжка'];
+  }
+  if(l.tidal&&star){
+   if(!link)return l.rule==='rain'?['Прилив · цветок','Полей его броском до отлива']:['Отлив · звезда','Бросок вернёт цветок'];
+   if(l.rule==='rain')return ['Прилив · цветок','После прыжка полей цветок'];
+  }
+  if(star&&l.trace&&!link)return ['След на воде','Звезда отразит твой бросок'];
+  if(star&&l.mirror&&link&&this.stars%2===0)return this.starHit()?['Звезда на нити','Следующая появится напротив']:['Поймай звезду','Затем прыгни на другую сторону'];
+  if(link&&l.gates&&this.pins.length){
+   const gate=this.gateAt(this.aim);
+   if(gate)return [gate===1?'Левая пуговица':'Правая пуговица','Отпусти, чтобы отстегнуть её'];
+  }
+  if(link&&l.inverse&&(!star||l.rule==='rain')&&this.lightCount===(l.lamps?.length||0)){
+   const d=this.sheetAt().tilt;
+   return ['Изнанка ветра',!d?'Опустится дальний край':d<0?'Простыня наклонится влево':'Простыня наклонится вправо'];
+  }
+  if(!this.turn&&!link)return [books[l.main].name,['','Поймай звезду и её отражение','Начни с полива цветка','Бросок перемещает звезду','Бросок сдвинет фонари','Прыжком отстегни пуговицу','Прыжок опустит дальний край','Собери ноты по порядку','Чередуй цветы и звёзды'][l.main]];
+  return null;
+ }
+ gateAt(x){
+  if(!this.level.gates||!this.link||x===W/2)return 0;
+  return (x<W/2?1:2)&~this.gates;
+ }
  get left(){return this.level.moves+this.gift-this.turn}
  get star(){
   const target=this.level.stars[this.stars];
+  if(target!==undefined&&this.imprint&&(this.level.trace||this.level.mirror&&this.stars%2))return clamp(W-this.imprint,67,W-67);
   if(target===undefined||this.level.rule!=='wind')return target;
   return target+[0,32,0,-32][this.turn%4];
  }
@@ -400,7 +588,7 @@ class Board {
  }
  sheetAt(x=this.aim){
   if(!this.sheet||!this.link)return this.sheet;
-  return setRail({impact:0},this.level.rail,Math.sign(x-W/2));
+  return setRail({impact:0},this.level.rail,(this.level.inverse?-1:1)*Math.sign(x-W/2));
  }
  moveSheet(){
   const s=this.sheet,flight=this.flying,prev={...s};
@@ -416,10 +604,11 @@ class Board {
   const r=R[k],launch=this.link?Math.max(64,r+12):Math.max(42,r+4);
   let y=B-r,hit=null;
   const s=this.sheetAt(x);
-  const count=this.list.length,all=count+this.pins.length;
+  const gate=this.gateAt(x),pins=gate?this.pins.filter(p=>(p.x<W/2?1:2)!==gate):this.pins;
+  const count=this.list.length,all=count+pins.length;
   const carried=s&&s!==this.sheet?[]:null;
   for(let i=0;i<all;i++){
-   const a=i<count?this.list[i]:this.pins[i-count];
+   const a=i<count?this.list[i]:pins[i-count];
    if(this.link?.includes(a))continue;
    const cy=carried&&!a.pin?ride(a,this.sheet,s):a.y;
    if(carried)carried[i]=cy;
@@ -444,7 +633,7 @@ class Board {
    if(!contact)continue;
    let bounce=false;
    for(let i=0;i<all;i++){
-    const b=i<count?this.list[i]:this.pins[i-count];
+    const b=i<count?this.list[i]:pins[i-count];
     if(this.link?.includes(b))continue;
     const dx=b.x-a.x,dy=(carried?carried[i]:b.y)-a.y,rad=b.r+r;
     const d2=dx*dx+dy*dy;
@@ -507,12 +696,19 @@ class Board {
   x=this.aimAt(x);
   if(this.link){
    const [a,b]=this.link;
+   const gate=this.gateAt(x);
+   if(gate){
+    this.gates|=gate;
+    const pin=this.pins.find(p=>(p.x<W/2?1:2)===gate);
+    this.syncBook();
+    if(pin)this.emit('hit',{x:pin.x,y:pin.y,pinX:pin.x,pinY:pin.y,speed:160});
+   }
    this.list=this.list.filter(c=>c!==a&&c!==b);
    this.flying={a,b,x,y:Math.max(R[a.k+1]+12,64),age:0};
    if(this.level.lamps)this.flying.mask=this.lampHits(x);
    if(this.sheet){
     this.flying.initialTilt=this.sheet.tilt;
-    this.flying.dir=Math.sign(x-W/2);
+    this.flying.dir=(this.level.inverse?-1:1)*Math.sign(x-W/2);
     this.emit('tilt',{x,y:this.level.rail[2],dir:this.flying.dir});
    }
    this.link=null; this.emit('fly',{x,y:62}); this.block=.44;
@@ -522,6 +718,10 @@ class Board {
    const rain=this.starHit(x);
    this.turn++;this.block=.285;this.emit('drop',a);
    if(rain){this.stars++;this.emit('star',{x,y:132,rain:true})}
+   if(this.book){
+    if(this.level.trace)this.imprint=x;
+    this.syncBook();
+   }
   }
   return true;
  }
@@ -545,6 +745,10 @@ class Board {
   if(mask)this.emit('lit',{mask,x,y});
   if(extra&&!this.level.moon)this.record(k,x,Math.abs(a.x-b.x),true,false);
   if(s)this.emit('star',{x,y});
+  if(this.book){
+   if(s&&this.level.mirror)this.imprint=x;
+   this.syncBook();
+  }
   this.block=.36;
  }
  merge(a,b){
@@ -645,16 +849,18 @@ class Board {
  }
  save(){
   const {stage,t,id,gift,turn,list,rows,stars,lit,chain,maxChain,aim,block,danger,flying,lastMerge,after,pending,sheet}=this;
-  return {hard:this.hard,stage,t,id,gift,turn,list,rows,stars,lit,chain,maxChain,aim,block,danger,flying,lastMerge,after,pending,sheet,linked:!!this.link};
+  return {...(this.book?{book:this.book,imprint:this.imprint,gates:this.gates}:{}),hard:this.hard,stage,t,id,gift,turn,list,rows,stars,lit,chain,maxChain,aim,block,danger,flying,lastMerge,after,pending,sheet,linked:!!this.link};
  }
  static load(s,emit){
-  if(!s||!levels[s.stage]||!Array.isArray(s.list)||s.turn<0||s.turn>levelFor(s.stage,s.hard).moves+(s.gift===1?1:0))throw Error('save');
-  const g=new Board(s.stage,emit,s.hard);
+  if(!s||s.book!==undefined&&(!Number.isInteger(s.book)||!books[s.book]||s.book&&s.hard)||!levels[s.stage]||!Array.isArray(s.list)||s.turn<0||s.turn>levelFor(s.stage,s.hard,s.book).moves+(s.gift===1?1:0))throw Error('save');
+  if(s.book&&(!Number.isFinite(s.imprint)||s.imprint<0||s.imprint>W||!Number.isInteger(s.gates)||s.gates<0||s.gates>3))throw Error('book save');
+  const g=new Board(s.stage,emit,s.hard,s.book);
   for(let k of Object.keys(g.save()))if(k!=='linked'&&s[k]!==undefined)g[k]=s[k];
+  if(g.book)g.syncBook();
   if(s.linked)g.link=g.pair();
   return g;
  }
 }
-return {Board,R,B,W,LINE,STEP,kind,levels,levelFor,clamp,LAMP_RADIUS}
+return {Board,R,B,W,LINE,STEP,kind,levels,levelFor,books,clamp,LAMP_RADIUS}
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Kittens;
