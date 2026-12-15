@@ -30,6 +30,8 @@ const badges=new Map();
 const starPath='M-3.8 -6.6C-2.1 -9.7 -1.6 -13.6 1 -13.5Q3.1 -13.4 5.3 -7.2Q6 -6.1 9.5 -5.7C14 -5.1 15.4 -3.1 12.2 -.1L8.7 3.4C8.6 6.4 11.6 12 7.8 12.6Q5.9 12.9 1.8 10.2Q.2 9 -1.7 10.2C-6.8 13.2 -10.2 14 -9.4 9.1L-8.6 4.1Q-8.5 2.2 -11.9 .1C-16.2 -3.2 -14.1 -5.5 -10.6 -5.7Q-5.3 -6.1 -3.8 -6.6Z';
 const lovePath='M0 -6.5C-3.7 -14.3 -14.5 -12.8 -14.6 -3.3C-14.8 3 -5.9 9 -.8 12.7Q.1 13.4 1.6 12.3C7.2 8.3 14.8 2.3 14.4 -4C14 -13.4 4.1 -13.7 0 -6.5Z';
 function patchwork(c,key,x,y,r,rot,render){
+ // Render fabric at camera resolution in extreme close-ups.
+ if(r>48){c.save();c.translate(x,y);c.rotate(rot||0);c.scale(r/14,r/14);render(c);c.restore();return}
  let el=badges.get(key);
  if(!el){el=stamp(38,38,render,3.8);badges.set(key,el)}
  const d=r*19/14;
@@ -541,7 +543,7 @@ function drawPin(c,name){
 
 for(const w of Object.values(wool))if(w.length<6)w.push(w[2]);
 const fur=id=>wardrobe[id]?.wool||coats[0];
-function make(k,portrait,density=2.2){
+function make(k,portrait,density=2.2,film=false){
  const [edge,hi,base,shade,patch]=portrait?portrait.wool:coats[k];
  const part=(w,h,paint)=>stamp(w,h,paint,density);
  const shape=portrait?.shape;
@@ -591,7 +593,7 @@ function make(k,portrait,density=2.2){
   c.fillStyle=light;c.fillRect(-53,-52,106,108);
   weave(c,-53,-52,108,108,k===0?.37:.56);
   thread(c,'M-41 -17 C-51 8 -41 35 -20 39 Q0 46 20 39 C43 34 49 9 41 -18',k===0?'#ac755680':'#fff6ccad',1.45);
-  for(let d of [-1,1]){
+  if(!film)for(let d of [-1,1]){
    c.save();c.scale(d,1);
    circ(c,27,10,8.5,k===3?'#cb365563':'#ff74708a',null,0,4.9);
    line(c,25,11,26,9,'#ffd2b8ab',1.6);line(c,30,11,31,9,'#ffd2b8ab',1.6);
@@ -608,7 +610,7 @@ function make(k,portrait,density=2.2){
    draw(c,curl,null,edge+'d5',1.55);
    draw(c,'M-6 -42L-2 -44M3 -41L6 -42',null,hi+'88',1.15)
   }
-  for(let d of [-1,1]){
+  if(!film)for(let d of [-1,1]){
    c.save();c.scale(d,1);
    draw(c,'M35 2 Q43 -1 51 0 M36 9 Q43 9 50 13',null,k===5?'#342b36':'#603939d6',2.25);c.restore()
   }
@@ -756,6 +758,13 @@ function scarf(c){
  },2.85);
  c.drawImage(scarfSprite,-43,10,100,38)
 }
+// Films move the cheeks and whiskers with the gaze. Reuse every other
+// stitch from the resident's portrait without touching either sprite cache.
+function filmParts(id){
+ const spec=wardrobe[id],pattern=typeof spec.pattern==='number'?spec.pattern:-1;
+ const layers=make(pattern,spec,3.35,true),pair=mittens(spec.wool);
+ return {...layers,...spec,stamp,scarf,bowImg,fiber,mitten:(c,turn,r)=>flipPaw(c,pair,turn,r)}
+}
 function cat(c,k,x,y,r,o={}){
  const individual=Number.isInteger(o.id)&&o.id>=0&&o.id<wardrobe.length;
  const b=individual?portrait(o.id,r):(sprites[k]||(sprites[k]=make(k))),pose=o.pose||o;
@@ -852,5 +861,5 @@ function blanket(c,x,y,w,h,rows,empty=0){
  }
  c.restore()
 }
-return {prepare,fur,paw,envelope,yarn,clothespin,weave,draw,star,heart,glint,circ,box,line,grad,cat,bow,button,blanket,sticker,coats,ink,milk,honey}
+return {prepare,fur,paw,envelope,yarn,clothespin,weave,draw,star,heart,glint,circ,box,line,grad,cat,filmParts,bow,button,blanket,sticker,coats,ink,milk,honey}
 })();

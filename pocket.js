@@ -40,9 +40,10 @@ function validate(data,engine){
  const turns=n=>integer(n,0,128),stage=n=>integer(n,0,99);
  function snapshot(s,book=0,undo=false){
   if(s==null)return;
-  shape(s,'book imprint gates stage t id gift turn list rows stars lit chain maxChain aim block danger flying lastMerge after sheet queueSwap order rewind','hard pending linked strokeGift knotGift rewound');
+  shape(s,'book route imprint gates stage t id gift turn list rows stars lit chain maxChain aim block danger flying lastMerge after sheet queueSwap order rewind','hard pending linked strokeGift knotGift rewound');
   stage(s.stage);check((s.book??0)===book&&(!book||!s.hard));
-  const l=engine.levelFor(s.stage,!!s.hard,book);
+  optional(s.route,n=>check(n===12));
+  const l=engine.levelFor(s.stage,!!s.hard,book,s.route??11);
   integer(s.gift??0,0,1);integer(s.turn,0,l.moves+(s.gift||0));
   integer(s.id,0,10000);number(s.t,0,1e9);
   integer(s.stars??0,0,l.stars.length);
@@ -91,7 +92,7 @@ function validate(data,engine){
    }
   }
   if(s.rewind!=null){
-   check(!undo&&s.rewind.stage===s.stage&&!s.hard&&!s.rewind.hard);
+   check(!undo&&s.rewind.stage===s.stage&&s.rewind.route===s.route&&!s.hard&&!s.rewind.hard);
    snapshot(s.rewind,book,true)
   }
  }

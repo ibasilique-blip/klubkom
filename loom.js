@@ -6,8 +6,8 @@ const Loom=(()=>{
   ['Обычный','#72bba6','Знакомство с корзинкой и первые узоры.'],
   ['Необычный','#76b9da','На пути к ним нужно сделать больше стежков.'],
   ['Редкий','#ba92d5','Особые задачи, долгие маршруты и финалы глав.'],
-  ['Звёздный','#ff977e','После 450-го уровня. Придётся сочетать несколько приёмов.'],
-  ['Легендарный','#ffc454','Встречаются только в Высотах, на уровнях 800, 900, 983 и 1000.']
+  ['Звёздный','#ff977e','Первый встретится на 490-м уровне. Придётся сочетать несколько приёмов.'],
+  ['Легендарный','#ffc454','Живут в районе «Высоты». Найди их на уровнях 800, 900, 987 и 1000.']
  ].map(([name,color,hint],index)=>({name,color,hint,index}));
  // The tiers belong to residents, not to the matching colours. Fixed IDs
  // keep old collections intact and make the unlock path deterministic.
@@ -19,8 +19,23 @@ const Loom=(()=>{
  ];
  const rank=i=>tiers[[4,3,2,1,0][[...special,null].findIndex(a=>!a||a.includes(i+1))]];
  const color=['#f8bb68','#83d5d8','#a9db9b','#6faad7','#ff885d','#ec9baf','#b8a4e3','#f4ca54','#97cdcf','#f5e2be'];
- const meet=[1,2,3,4,5,6,7,9,12,15,18,22,27,33,41,51,64,80,100];
- for(let b=1;b<10;b++)for(const n of [5,13,22,32,43,55,68,83,100])meet.push(b*100+n);
+ // Each nesting level is a location, a house, then the absolute levels
+ // of the kittens who live there. Every last stitch brings someone home.
+ const homes=[
+  [[1,2,3],[4,5],[8,13]],
+  [[18,22],[28,35],[40,47]],
+  [[55,63],[72],[82],[91,100]],
+  [[109,121],[131,144],[158],[167,179],[192,200]],
+  [[211,221],[235],[244,257],[267,279],[288,300]],
+  [[310,321],[334,343],[355,365],[378],[386,400]],
+  [[413],[424,436],[444,457],[467,478],[490,500]],
+  [[510,522],[533,542],[555],[567,577],[586,600]],
+  [[608,621],[630,642],[653,663],[674,686],[700]],
+  [[712,721],[735],[744,756],[769,779],[787,800]],
+  [[809,820],[833,843],[855,864],[878],[888,900]],
+  [[910,922],[931,942],[955,963],[973,987],[1000]]
+ ];
+ const meet=homes.flat(2),houseEnds=homes.map(area=>area.map(h=>h[h.length-1]));
  // Fixed weaving turns. A helper is always from a previous rescue; a
  // new arrival takes the next turn before the older friends join in again.
  const helpers=[],plots=meet.map(()=>[]);
@@ -152,6 +167,6 @@ const Loom=(()=>{
   }
   c.restore()
  }
- return {meet,pair,helpers,plots,tally,guestAt,tiers,rank,color,won,total,sum,open,front,focus,tag,strip,cloth}
+ return {meet,houseEnds,pair,helpers,plots,tally,guestAt,tiers,rank,color,won,total,sum,open,front,focus,tag,strip,cloth}
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Loom;

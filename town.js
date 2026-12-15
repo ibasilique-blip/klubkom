@@ -38,10 +38,11 @@ function spline(){
 }
 spline();
 const roads='M'+nodes[0].join.join(' ')+nodes.slice(0,-1).map((n,i)=>'C'+[...n.toNext,nodes[i+1].join].flat().join(' ')).join('');
-let cleanup=null,slide=null,display=null;
-function stop(){if(cleanup)cleanup();cleanup=slide=display=null}
+let cleanup=null,slide=null,locate=null,display=null;
+function stop(){if(cleanup)cleanup();cleanup=slide=locate=display=null}
 function labels(on){display?.(!!on)}
 function move(page){if(slide&&Number.isInteger(page)&&page>=0&&page<4)slide(page)}
+function focus(id){if(Number.isInteger(id)&&nodes[id])locate?.(nodes[id])}
 // The artist's camera is orthographic. The miniature extends beyond both
 // ends of the journey and has 322 points of real coastline on either side.
 // The renderer, walking splines, hit areas and postcard crop share map units.
@@ -116,6 +117,10 @@ function scenery(width,height,margin,density){
     ctx.setTransform(density,0,0,density,margin*density,-y*density);
     seascape(ctx,margin,width,y,size);
     daylight(ctx,-margin,y,width,size);
+    // Mix in the unlit painting once, after all overlay and glow passes.
+    // Only newly exposed strips pay for this, never a stationary frame.
+    ctx.save();ctx.globalAlpha=.5;
+    seascape(ctx,margin,width,y,size);ctx.restore();
     tile.y=y
    }
    c.drawImage(tile.el,0,(y-top)*density)
@@ -138,7 +143,8 @@ function paintView(c,id,banner){
  if(ready()){
   c.scale(scale,scale);c.translate(-left,-top);
   c.drawImage(atlas,-322,-146,1020,2640);
-  daylight(c,left,top,width/scale,height/scale)
+  daylight(c,left,top,width/scale,height/scale);
+  c.globalAlpha*=.5;c.drawImage(atlas,-322,-146,1020,2640)
  }
  c.restore();
  const g=c.createLinearGradient(5,0,width,0);
@@ -167,8 +173,10 @@ function seascape(c,margin,width,top,height){
  if(!ready()){fallback(c,margin,width,top,height);return}
  const edge=min(margin,322),y=max(-146,top),end=min(2494,top+height);
  if(margin>322||top<y||end<top+height){
-  c.fillStyle='#479ea9';c.fillRect(-margin,top,width,height);
-  if(end<=y)return;
+  c.fillStyle='#479ea9';
+  if(end<=y){c.fillRect(-margin,top,width,height);return}
+  if(top<y)c.fillRect(-margin,top,width,y-top);
+  if(end<top+height)c.fillRect(-margin,end,width,top+height-end);
   // Continue from a strip of open sea on wide desktop displays.
   for(let i=322;i<margin;i+=28){
    c.drawImage(atlas,0,(y+146)*2,56,(end-y)*2,-i-28,y,28,end-y);
@@ -178,11 +186,13 @@ function seascape(c,margin,width,top,height){
  c.drawImage(atlas,(322-edge)*2,(y+146)*2,(W+2*edge)*2,(end-y)*2,-edge,y,W+2*edge,end-y)
 }
 function plaque(c,d,crowd,n){
- const {name,open,done,size,current}=d;
+ const {name,open,current}=d;
+ const houses=d.housesCount>0&&Number.isInteger(d.housesDone);
+ const done=houses?d.housesDone:d.done,size=houses?d.housesCount:d.size;
  const full=done===size;
  c.save();c.font='700 13px Round,sans-serif';
  const nameWidth=c.measureText(name).width,sz=min(13.4,13*111/max(1,nameWidth));
- const w=Math.ceil(nameWidth*sz/13+(open?52:35)),left=-w/2;
+ const w=Math.ceil(nameWidth*sz/13+(open?houses?62:52:35)),left=-w/2;
  const covered=crowd.overlap?.(n.x,n.y+15,w/2)||0;
  c.globalAlpha*=1-.82*covered;
  const ink=open?'#402b33':'#36484a';
@@ -195,10 +205,14 @@ function plaque(c,d,crowd,n){
   circ(c,k,0,1,'#ffe9bd')
  }else{
   const x=w/2-20;
-  box(c,x-16,-10,33,17,7,full?'#317269':current?'#833d29':'#67453e');
+  box(c,x-(houses?26:16),-10,houses?43:33,17,7,full?'#317269':current?'#833d29':'#67453e');
+  if(houses){
+   c.save();c.translate(x-18,-1.5);
+   Art.draw(c,'M-5 0L-1 -4Q0 -5 1 -4L5 0H4V4H1V1H-1V4H-4V0Z','#ffe6af');c.restore()
+  }
   sticker(c,done+'/'+size,x+.5,-.7,11.6,'#fff5d8','',0,'center',.025);
  }
- sticker(c,name,open?-14:6,-.7,sz,ink,'',0,'center',.024);
+ sticker(c,name,open?houses?-19:-14:6,-.7,sz,ink,'',0,'center',.024);
  c.restore()
 }
 function lum(c,x,y,r,alpha){
@@ -390,8 +404,8 @@ const zoneTitles=['Гавань','Холмы','Центр','Высоты'];
 const tagY=316;
 const skies=['','#9cc4d8','#c7b6cd','#8a98c6'];
 const lifted=new WeakMap();
-function skyTag(c,page){
- const ink='#493139',text='Откроется после уровня '+(100+(page-1)*300);
+function skyTag(c,page,unlockAfter){
+ const ink='#493139',text='Откроется после уровня '+(unlockAfter??100+(page-1)*300);
  c.font='700 13px Round,sans-serif';
  const size=min(13,13*245/max(1,c.measureText(text).width)),w=max(207,32+Math.round(c.measureText(text).width*size/13));
  const left=-w*.5;
@@ -486,7 +500,7 @@ function fog(opt,margin){
    const y=start+tagY;
    if(end<y-68||top>y+36)continue;
    c.save();c.globalAlpha=opacity;c.translate(W/2,y);
-   skyTag(c,page);c.restore()
+   skyTag(c,page,districts[page*3].unlockAfter);c.restore()
   }
  }
  return {paint,hidden,progress}
@@ -501,23 +515,26 @@ function mount(el,opt){
  const above=opt.above||0,below=opt.below||0,START=above?-above:0,END=4*LENGTH-H+below;
  const bound=y=>max(START,min(END,y));
  const clouds=fog(opt,margin);
+ const visible=max(1,H-above-below),middle=above+visible/2;
+ const active=nodes.find(n=>opt.districts[n.id].current);
+ // The house extends 131 units above its door and the sign 36 below.
+ // On a short landscape screen favour the door and the tappable sign.
+ const anchor=n=>n.y-min(47,max(0,visible/2-39));
+ const target=n=>bound((clouds.hidden[n.page]?adj(n.page)+tagY-13:anchor(n))-middle);
  function homeView(page){
-  if(clouds.hidden[page])return bound(adj(page)+tagY-13-(H+above-below)*.5);
-  const n=nodes.find(q=>q.page===page&&opt.districts[q.id].current);
-  const mid=adj(page)+(LENGTH-H)*.5;
-  let center=H>=600?(page===0?END:page===3?START:mid):page===0?END:mid;
-  if(n){
-   const top=n.y-131-above,bottom=n.y+36+below-H;
-   center=max(bottom,min(top,center));
-   if(H<390)center=n.y-56-H*.5;
-  }
-  return bound(center)
+  if(active?.page===page)return target(active);
+  if(clouds.hidden[page])return target(nodes[page*3]);
+  return bound(adj(page)+LENGTH*.5-middle)
  }
  const density=min(2,max(1,Math.round(opt.density||(typeof devicePixelRatio==='number'?devicePixelRatio:2))));
  el.width=width*density;el.height=H*density;
  ctx.lineJoin=ctx.lineCap='round';
  const settle=v=>Math.round(bound(v)*density)/density;
  let view=settle(Number.isFinite(opt.view)?opt.view:homeView(opt.page||0));
+ // A tall screen can put two houses at the same end stop. Remember
+ // which one was chosen until the next manual scroll.
+ let pinned=nodes[opt.focused]||active,nearest=-1,direction=0;
+ if(pinned&&abs(view-target(pinned))>1)pinned=null;
  let current=opt.page,aim=null,glide=0,action=null,cursor=null;
  let t=0,last=0,frame=0,ended=false,dirty=true,announced=null;
  const land=scenery(width,H,margin,density);
@@ -592,9 +609,18 @@ function mount(el,opt){
   glints();
   if(top!==announced){
    announced=top;opt.onView?.(top,(top-START)/(END-START));
-   const p=districtAt(top+H*.5);
+   const center=top+middle,p=districtAt(center);
    if(p!==current){current=p;opt.onPage?.(p)}
-
+   const chosen=pinned&&abs(top-target(pinned))<=1?pinned:
+    nodes.reduce((a,b)=>abs(anchor(a)-center)<=abs(anchor(b)-center)?a:b);
+   // Offer a way back as soon as the current house drifts to the edge,
+   // even if its sign is still visible. Never point beyond an end stop.
+   const delta=active?target(active)-top:0;
+   const limit=min(104,max(0,visible/2-84));
+   const dir=abs(delta)>min(36,.1*visible)&&abs(anchor(active)-center)>limit?Math.sign(delta):0;
+   if(chosen.id!==nearest||dir!==direction){
+    nearest=chosen.id;direction=dir;opt.onFocus?.(nearest,direction)
+   }
   }
  }
  const point=e=>{
@@ -625,14 +651,15 @@ function mount(el,opt){
  function request(){
   if(!frame&&!ended&&!document.hidden)frame=requestAnimationFrame(step)
  }
- function flyTo(y){
-  glide=0;
+ function flyTo(y,n=null){
+  glide=0;pinned=n;announced=null;
   const to=bound(y),dist=abs(view-to);
   if(reduced||dist<2){aim=null;view=to;dirty=true}
   else aim={from:view,to,at:0,span:.36+min(.65,dist/1860)};
   request()
  }
- slide=p=>flyTo(homeView(p));
+ slide=p=>flyTo(homeView(p),active?.page===p?active:null);
+ locate=n=>flyTo(target(n),n);
  function down(e){
   if(action||e.button>0||e.isPrimary===false)return;
   cursor=world(point(e));
@@ -650,7 +677,7 @@ function mount(el,opt){
   if(e.pointerId!==action.pointer)return;
   const d=p.y-action.y;
   if(!action.moved&&Math.hypot(d,p.x-action.x)<7)return;
-  action.moved=true;cursor=null;
+  action.moved=true;cursor=null;pinned=null;
   const dt=max(6,e.timeStamp-action.at);
   const speed=1000*(action.prevY-p.y)/dt;
   glide=min(1850,max(-1850,(dt>72?0:glide*.36)+speed*.64));
@@ -677,8 +704,9 @@ function mount(el,opt){
  function wheel(e){
   if(e.ctrlKey||e.metaKey||!e.deltaY)return;
   const dy=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?H:1);
+  aim=null;glide=0;
   if((view<=START&&dy<0)||(view>=END&&dy>0))return;
-  e.preventDefault();aim=null;glide=0;cursor=null;
+  e.preventDefault();cursor=null;pinned=null;
   view=bound(view+dy*H/el.getBoundingClientRect().height);dirty=true;request()
  }
  function key(e){
@@ -729,5 +757,5 @@ function mount(el,opt){
 
  }
 }
-return {mount,move,stop,vista,card,labels}
+return {mount,move,focus,stop,vista,card,labels}
 })();

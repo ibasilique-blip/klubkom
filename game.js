@@ -5,7 +5,7 @@ const {box,circ,cat,line,grad,bow,star,heart,glint,blanket,sticker:txt,draw,butt
 const el=id=>document.getElementById(id);
 const field=el('field'),stage=el('stage'),veil=el('veil'),paper=el('paper'),c=field.getContext('2d');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const KEY='klubkom.1', chapters=[0,7,13,19,28,37,46,55,64,73,82,91];
+const KEY='klubkom.1',chapters=Loom.houseEnds.map((_,id)=>id?Loom.guestAt(Loom.houseEnds[id-1].at(-1)+1):0);
 const names=['Сонные крыши','Прачечная','Маяк','Сад на крыше','Музыкальный двор','Мельница','Почта','Теплица','Часовая башня','Мастерская','Обсерватория','Праздник огней'];
 const districts=['Гавань','Холмы','Центр','Высоты'];
 const theme=i=>chapters.reduce((n,ch,j)=>i>=ch?j:n,0),from=i=>chapters[theme(i)],last=i=>(chapters[theme(i)+1]??levels.length)-1;
@@ -35,8 +35,9 @@ const place=g=>g.hard?g.stage:Loom.guestAt(stageNo(g));
 const journey=b=>data.journeys[b]??={done:{},active:null};
 const frontier=()=>{const b=Loom.focus(data);return 100*b+Loom.front(data,b)+1};
 const chapterStart=i=>from(i)?Loom.meet[from(i)-1]+1:1;
-const opened=i=>testing||chapterStart(i)<=frontier()||!!data.album[from(i)]||(data.freeHarbour&&from(i)<19);
-function nextMeeting(n){return Loom.meet.findIndex((m,i)=>m>=n&&!data.album[i])}
+const legacyGate=id=>(id===1||id===2)&&!!data.album[chapters[id]-1]&&Loom.won(data,0,id===1?6:26);
+const opened=i=>testing||legacyGate(theme(i))||chapterStart(i)<=frontier()||!!data.album[from(i)]||(data.freeHarbour&&from(i)<19);
+function nextMeeting(n){return Loom.guestAt(n)}
 function milestone(n){
  const id=nextMeeting(n);
  return id<0?'Все котята дома':levels[id].name+' · уровень '+Loom.meet[id]
@@ -362,7 +363,7 @@ function caption(){
    let count=0;for(let mask=litPreview;mask;mask&=mask-1)count++;
    if(count===0&&l.stars.length&&g.star!==undefined&&l.rule!=='rain')return [starKind(l)==='post'?'Письмо или фонарь?':'Звезда или фонарь?','Цели можно собрать по очереди'];
    if(count===0)return ['Зажги фонарь','Коснись его красной нитью'];
-   if(!drag&&!g.book&&g.stage===13&&g.aim===W/2)return ['Фонарь на нити','Коснись котёнка над корзиной'];
+   if(!drag&&!g.book&&g.layout===13&&g.aim===W/2)return ['Фонарь на нити','Коснись котёнка над корзиной'];
    return [count===1?'Фонарь на нити':count===2?'Сразу два фонаря!':count===3?'Сразу три фонаря!':'Все на одной нити!',success?'Отпусти. Есть шанс на два ряда':count===1?'Отпусти, чтобы зажечь его':'Отпусти, чтобы зажечь их']
   }
   const hasStar=g.star!==undefined&&l.rule!=='rain',atStar=g.starHit();
@@ -380,14 +381,14 @@ function caption(){
  if(!g.turn&&l.rule==='tune')return ['Бубенчики по порядку','За один прыжок звенит один'];
  if(l.moon)return ['Собери восьмого кота','Соедини двух персиковых котят'];
  if(l.beacon&&g.lightCount<l.lamps.length){
-  if(!g.book&&g.stage===13&&!g.turn&&g.current===0)return ['Соедини белых котят','Затем зажги фонарь нитью'];
+  if(!g.book&&g.layout===13&&!g.turn&&g.current===0)return ['Соедини белых котят','Затем зажги фонарь нитью'];
   if(g.rows.length>=l.rows&&l.rule==='tune')return ['Осталась мелодия','Собери пару с бантиками'];
   if(g.rows.length>=l.rows&&l.rule==='twins')return ['Остались мотыльки','Собери пару с бантиками'];
   if(g.rows.length>=l.rows)return ['Плед готов. Нужен свет','Собери пару с бантиками'];
-  if(!g.book&&g.stage===14&&!g.turn)return ['Два огонька за прыжок','Задень оба красной нитью']
+  if(!g.book&&g.layout===14&&!g.turn)return ['Два огонька за прыжок','Задень оба красной нитью']
  }
  if(g.turn===0&&!g.book&&g.stage===0&&g.current===0)return drag&&hit?.k===g.current?['Можно отпускать','Получится рыжий кот с бантиком']:['Соедини белых котят','Веди пальцем и отпусти над белым'];
- if(!g.book&&g.stage===7&&g.turn===0&&g.current===0)return ['Соедини белых котят','Прыжок наклонит простыню'];
+ if(!g.book&&g.layout===7&&g.turn===0&&g.current===0)return ['Соедини белых котят','Прыжок наклонит простыню'];
  if(g.star!==undefined&&l.rule==='post'&&g.rows.length>=l.rows)return ['Осталась почта','Прыжком забери письмо'];
  if(g.star!==undefined&&g.rows.length>=l.rows)return ['Поймай звезду','Прыгни в золотой круг'];
  if(g.turn===0&&!g.book&&g.stage===2)return ['Вплети звезду в плед','Поймай её в прыжке'];
@@ -718,8 +719,9 @@ function show(m,html,nox=false){
  if(mode==='post'||mode==='keepsake')Postcards.dispose();
  if(mode==='city'){clearTimeout(mapTimer);Town.stop()}
  if(mode==='quiet')Quiet.stop();
+ if(mode==='home')Streets.clear();
  if(m==='story'||m==='storyText'||m==='world')soundscape('rest',.49);
- else if(m==='city'||m==='home'||m==='locked')soundscape(page,.83);
+ else if(m==='city'||m==='home'||m==='house'||m==='locked')soundscape(page,.83);
  else if(m==='quiet'||m==='chooser')soundscape('rest',.42);
  else if(m==='pause')soundscape('basket',.39);
  else if(m==='sound')soundscape(null,.39);
@@ -728,7 +730,7 @@ function show(m,html,nox=false){
  else if(mode==='quiet'||mode==='chooser'||mode==='sound')soundscape(page,.62);
  drag=hold=null;combo=0;mode=m;restScene=null;paper.dataset.mode=m;
  paper.classList.toggle('atlas',m==='home');paper.classList.remove('watching');veil.classList.toggle('landscape',m==='city');
- const scenic=['film','world','story','storyText','rankGuide','volume','shelf','city','quiet','trials','rewards','chooser','locked','hardWin','home','albumItem','result','post','confirm','keepsake'].includes(m);
+ const scenic=['film','world','story','storyText','rankGuide','volume','shelf','city','quiet','trials','rewards','chooser','locked','hardWin','home','house','albumItem','result','post','confirm','keepsake'].includes(m);
  document.body.classList.toggle('scenic',scenic);
  Harbour.reduce(!scenic||m==='film'||m==='quiet'||m==='city'||reduced);
  paper.innerHTML=(nox?'':'<button class="close" aria-label="Назад" data-do="back">'+Stitch('back')+'</button>')+html;
@@ -741,6 +743,7 @@ function close(){
  if(mode==='post'||mode==='keepsake')Postcards.dispose();
  if(mode==='city'){clearTimeout(mapTimer);Town.stop()}
  if(mode==='quiet')Quiet.stop();
+ if(mode==='home')Streets.clear();
  soundscape('basket',.58);restScene=null;document.body.classList.remove('scenic');mode='';veil.hidden=true;stage.inert=false;paper.innerHTML='';if(savedFocus?.isConnected)savedFocus.focus?.({preventScroll:true});savedFocus=null;prev=0;carry=0;fast();Harbour.reduce(reduced);render()
 }
 let viewed=0,postOrigin='',confirmOrigin='',target=0,fromMenu=false;
@@ -758,10 +761,11 @@ function back(){
   return
  }
  if(mode==='pocket'){menu();return}
- if(mode==='replaceRun'){if(confirmOrigin==='volume')volume(bookPage);else if(confirmOrigin==='pause')menu();else if(confirmOrigin==='albumItem')viewCat(viewed,viewOrigin);else city();return}
+ if(mode==='house'){home();return}
+ if(mode==='replaceRun'){if(confirmOrigin==='house')house();else if(confirmOrigin==='home')home();else if(confirmOrigin==='volume')volume(bookPage);else if(confirmOrigin==='pause')menu();else if(confirmOrigin==='albumItem')viewCat(viewed,viewOrigin);else city();return}
  if(mode==='volume'){shelf('volume');return}
  if(mode==='rankGuide'){
-  if(rankOrigin==='home')home(chapter);else if(rankOrigin==='volume')volume(bookPage);
+  if(rankOrigin==='house')house();else if(rankOrigin==='home')home(chapter);else if(rankOrigin==='volume')volume(bookPage);
   else if(rankOrigin==='rewards')rewards(rewardFrom);else if(rankOrigin==='albumItem')viewCat(viewed,viewOrigin);else shelf('rankGuide');return
  }
  if(mode==='shelf'){
@@ -799,7 +803,7 @@ function back(){
  if(mode==='albumItem'){
   if(viewOrigin==='result'){result();return}
   if(viewOrigin==='rewards')rewards(rewardFrom);
-  else home(viewed);
+  else if(viewOrigin==='house')house();else home(viewed);
   return
  }
  if(mode==='help'&&fromMenu){menu();return}
@@ -813,7 +817,7 @@ function back(){
 const undoButton=()=>rewind&&!rewound&&!game.hard?action('undo','Отменить бросок · 1 раз','minor'):'';
 function menu(){
  if(game.end)return;
- show('pause',header(game.hard?'Сложно · '+game.level.name:'Том '+(game.book+1)+' · Уровень '+stageNo(game),'Пауза')+'<p>'+(game.level.moon?'Собери Лунного кота':'Плед для '+game.level.for+' · '+Math.min(game.rows.length,game.level.rows)+' / '+game.level.rows)+'</p>'+
+ show('pause',header(game.hard?'Сложно · '+game.level.name:houseName(stageNo(game))+' · Уровень '+stageNo(game),'Пауза')+'<p>'+(game.level.moon?'Собери Лунного кота':'Плед для '+game.level.for+' · '+Math.min(game.rows.length,game.level.rows)+' / '+game.level.rows)+'</p>'+
  action('close','Продолжить')+undoButton()+'<div class="actions">'+action('sound',Stitch(data.sound?'ear':'mute')+'Звук','minor')+action('help',Stitch('help')+'Правила','minor')+'</div>'+
  (game.hard?action('leave','К обычной игре','minor'):'')+action('city','В город','minor')+action('shelf','Тысяча стежков · '+Loom.sum(data)+'/1000','minor')+
  '<div class="actions">'+action('story',Stitch('album')+'История','minor')+(testing?'':action('pocket',Stitch('ribbon')+'Мой прогресс','minor'))+'</div>'+
@@ -829,7 +833,7 @@ function menu(){
 // Story progress is derived from the campaign. The bitmap marks first view,
 // never awards a rescue and is the only film state that travels in a save.
 const beatFor=n=>Cinema.levels.indexOf(n);
-const unlockedFilm=id=>id===0||testing||Loom.won(data,...Loom.pair(Cinema.levels[id]));
+const unlockedFilm=id=>id===0||testing||legacyGate(id)||Loom.won(data,...Loom.pair(Cinema.levels[id]));
 let storyFrom='pause',storyScroll=0,part=0,finishFilm=null,filmAfter=null;
 function stopFilm(){
  if(mode!=='film')return;
@@ -861,7 +865,7 @@ function story(origin=mode){
  }
  let items='';
  for(let id=0;id<13;id++){
-  const available=unlockedFilm(id),pos=Cinema.levels[id],len=Cinema.lengths[id]+(id===12?16:0);
+  const available=unlockedFilm(id),pos=Cinema.levels[id],len=Math.ceil(Cinema.lengths[id]+(id===12?Cinema.lengths[13]:0));
   const label=!id?'Пролог':id===12?'Финал':names[id-1];
   const tag=available?label+' · '+len+' с':'После уровня '+pos;
   items+='<div class="storyRow"><button class="storyWatch" data-do="watch'+id+'" '+(available?'':'disabled')+'><canvas id="filmIcon'+id+'" aria-hidden="true"></canvas><span><small>'+tag+'</small><b>'+(available?Cinema.names[id]:label)+'</b></span>'+
@@ -1151,23 +1155,53 @@ function routeNumber(){
  const b=Loom.focus(data);
  return b*100+(journey(b).active?.stage??Loom.front(data,b))+1
 }
-function districtInfo(dest){
- return chapters.map((first,j)=>{
-  const size=last(first)-first+1;
-  return {first,size,name:names[j],current:from(dest)===first,decorated:decorated(first),open:opened(first),done:levels.slice(first,first+size).filter((_,k)=>data.album[first+k]).length}
+// Keep the personal album and earned film access even if an encounter
+// moved further down the route. Scores remain keyed by absolute level.
+function routePin(){
+ return game.hard&&!game.end?Loom.meet[game.stage]:game.end==='win'||game.hard?routeNumber():stageNo(game)
+}
+function houseName(n){
+ const id=theme(Loom.guestAt(n));
+ return Streets.names[id][Loom.houseEnds[id].findIndex(end=>n<=end)]
+}
+function canPlay(n){
+ if(!Number.isInteger(n)||n<1||n>1000)return false;
+ const [b,k]=Loom.pair(n);
+ return testing||Loom.open(data,b)&&(k<=Loom.front(data,b)||Loom.won(data,b,k))
+}
+function lane(id){
+ const begin=chapterStart(chapters[id]),pin=routePin();
+ return Loom.houseEnds[id].map((last,j)=>{
+  const first=j?Loom.houseEnds[id][j-1]+1:begin,lo=Loom.guestAt(first),hi=Loom.guestAt(last);
+  let cat=-1,done=true;
+  for(let k=lo;k<=hi;k++)if(data.album[k])cat=k;
+  for(let n=first;n<=last;n++)if(!Loom.won(data,...Loom.pair(n))){done=false;break}
+  return {first,last,lo,hi,cat,done,name:Streets.names[id][j],open:canPlay(first)||cat>=0,current:pin>=first&&pin<=last}
  })
 }
-let cityFromPause=false,observing=false,mapView,mapHeight=0,mapTimer=0;
+function districtInfo(dest){
+ return chapters.map((first,j)=>{
+  const size=last(first)-first+1,houses=lane(j);
+  return {first,size,name:names[j],current:from(dest)===first,decorated:decorated(first),open:opened(first),
+   housesCount:houses.length,housesDone:houses.filter(h=>h.done).length,unlockAfter:chapterStart(first)-1,
+   done:levels.slice(first,first+size).filter((_,k)=>data.album[first+k]).length}
+ })
+}
+let cityFromPause=false,observing=false,mapView,mapHeight=0,mapTimer=0,focused;
 function mapDistrict(p){
  page=p;
- const tag=el('mapPlace');
- if(tag){
-  tag.textContent=districts[p];
-  el('areaTag').setAttribute('aria-label',districts[p]+'. Выбрать район');
-  for(const [j,b] of [...paper.querySelectorAll('#areas button')].entries())b.setAttribute('aria-pressed',j===p?'true':'false')
- }
  clearTimeout(mapTimer);
  mapTimer=setTimeout(()=>{if(mode==='city'&&page===p)soundscape(page,.83)},210)
+}
+function mapFocus(id,direction){
+ if(mode!=='city')return;
+ focused=id;
+ const tag=el('mapPlace'),button=el('returnHome');
+ tag.textContent=names[id];
+ tag.dataset.long=names[id].length>12?'yes':'no';
+ el('areaTag').setAttribute('aria-label',districts[Math.floor(id/3)]+'. '+names[id]+'. Выбрать локацию');
+ for(const [j,b] of [...paper.querySelectorAll('#areas button')].entries())b.setAttribute('aria-pressed',j===id?'true':'false');
+ button.hidden=!direction;button.dataset.dir=String(direction)
 }
 function chooseArea(on){
  const tag=el('areaTag'),panel=el('areas');
@@ -1184,7 +1218,7 @@ function watchTown(){
  button.title=button.getAttribute('aria-label');
  button.setAttribute('aria-pressed',String(quiet));
  button.innerHTML=Stitch(quiet?'show':'look');
- el('mapBooks').inert=quiet;el('mapDock').inert=quiet;el('mapTools').inert=quiet
+ el('returnHome').inert=quiet;el('mapBooks').inert=quiet;el('mapDock').inert=quiet;el('mapTools').inert=quiet
 }
 function mountTown(places){
  const town=el('town');
@@ -1197,7 +1231,8 @@ function mountTown(places){
  const margin=Math.max(0,Math.round((w*height/h-376)/2));
  const density=height*(376+2*margin)>1030000?1:2;
  const bar=el('skyline');
- const above=Math.ceil((bar.offsetTop+bar.offsetHeight+3)*height/h);
+ const books=el('mapBooks');
+ const above=Math.ceil((Math.max(bar.offsetTop+bar.offsetHeight,h>550?books.offsetTop+books.offsetHeight:0)+3)*height/h);
  const below=Math.ceil((h-el('mapDock').offsetTop+7)*height/h);
  // Keep the same point in view after a phone rotation or a toolbar resize.
  if(mapView!=null&&mapHeight&&height!==mapHeight){
@@ -1207,7 +1242,7 @@ function mountTown(places){
  }
  mapHeight=height;
  const spool=el('spool'),travel=spool.parentNode.clientHeight-28;
- Town.mount(town,{page,height,margin,density,observing,above,below,view:mapView,districts:places,levels,album:data.album,medals:data.medals,special:scarf()?favorite():-1,reduced,
+ Town.mount(town,{page,focused,onFocus:mapFocus,height,margin,density,observing,above,below,view:mapView,districts:places,levels,album:data.album,medals:data.medals,special:scarf()?favorite():-1,reduced,
   onCue:key=>effect(key,key==='splash'?.31:.226),
   onCat:i=>{effect('paw',.21);quiet(i,'city',true)},onDistrict:j=>{ping();home(chapters[j])},onView:(y,p)=>{
    mapView=y;spool.style.transform='translateY('+(travel*p).toFixed(1)+'px)'
@@ -1215,13 +1250,16 @@ function mountTown(places){
  })
 }
 function city(p=page){
- if(!mode||mode==='pause'||mode==='result'||mode==='hardWin'){cityFromPause=mode==='pause';mapView=undefined;observing=false}
+ if(!mode||mode==='pause'||mode==='result'||mode==='hardWin'){cityFromPause=mode==='pause';mapView=undefined;focused=undefined;observing=false}
  page=clamp(p,0,3);
  const dest=destination(),n=residents().length;
  const places=districtInfo(dest);
- const tabs=districts.map((title,j)=>{
-  const span=places.slice(j*3,j*3+3),sum=k=>span.reduce((total,d)=>total+d[k],0);
-  return '<button data-do="page'+j+'" aria-pressed="'+(page===j)+'">'+Stitch(['sea','leaf','city','star'][j])+'<span>'+title+'</span><small>'+sum('done')+' из '+sum('size')+'</small>'+Stitch('check')+'</button>'
+ const tabs=places.map((d,j)=>{
+  const group=Math.floor(j/3),mark=['sea','leaf','city','star'][group];
+  const head=j%3?'':'<h2>'+Stitch(mark)+districts[group]+'</h2>';
+  const span=chapterStart(d.first)+'–'+Loom.meet[last(d.first)];
+  const flag=!d.open?'<i aria-label="Закрыто" class="sewnLock"></i>':d.current?Stitch('play'):d.housesDone===d.housesCount?Stitch('check'):'';
+  return head+'<button data-do="loc'+j+'" aria-pressed="'+(j===focused)+'"><span>'+d.name+'</span><small>'+span+'</small>'+flag+'</button>'
  }).join('');
  const links=places.map((d,j)=>'<button data-do="chapter'+d.first+'">'+d.name+' '+d.done+' из '+d.size+(d.open?'':' · закрыто')+'</button>').join('');
  const num=game.end==='win'&&!game.hard?routeNumber():stageNo(game);
@@ -1237,8 +1275,9 @@ function city(p=page){
  '<span>'+Stitch('cat')+'Дома '+n+' из 100</span></button></div>'+
  icon('rewards','present','Награды','prizeTag')+'</div>'+
  '<button class="tack" id="lookOut" data-do="lookOut" title="Спрятать кнопки" aria-label="Спрятать кнопки" aria-pressed="false">'+Stitch('look')+'</button></div>'+
- '<button id="mapBooks" class="shelfTab" data-do="shelf">'+Stitch('album')+'<span>'+(testing?'Тест · все уровни':'Тома · '+Loom.sum(data)+'/1000')+'</span></button>'+
- '<nav id="areas" aria-label="Перейти в район" hidden>'+tabs+'</nav><div class="scrollThread" aria-hidden="true"><i id="spool"></i></div>'+
+ '<button id="mapBooks" class="shelfTab" data-do="shelf">'+Stitch('album')+'<span>'+(testing?'Тест · все уровни':'Уровни · '+Loom.sum(data)+'/1000')+'</span></button>'+
+ '<button id="returnHome" data-do="returnHome" hidden>'+Stitch('back')+'<span>'+(game.hard&&!game.end?'К испытанию':'К уровню '+routePin())+'</span></button>'+
+ '<nav id="areas" aria-label="Перейти в локацию" hidden>'+tabs+'</nav><div class="scrollThread" aria-hidden="true"><i id="spool"></i></div>'+
  '<div id="mapDock">'+tool('challengers','paw','Сложные','Сложные уровни')+
  '<button id="mapGo" class="'+(final?'plaid':'')+'" data-do="'+(final?'shelf':'continue')+'"><canvas aria-hidden="true" id="nextHome"></canvas><span><strong>'+label+'</strong><small>'+subtitle+'</small></span></button>'+
  tool('quiet','rest','Отдых','Тихая минутка')+'</div>',true);
@@ -1266,27 +1305,68 @@ const placeText=[
  'Лови летящие звёзды и попутно зажигай огни.',
  'Собери все огни города на одном большом пледе.'
 ];
+let yardId=0;
 function home(i=chapter){
  chapter=from(i);page=area(i);
+ const id=theme(i),range=chapterStart(i)+'–'+Loom.meet[last(i)];
  if(!opened(i)){
-  show('locked',header('Уровни '+chapterStart(i)+'–'+Loom.meet[last(i)],chap(i))+'<p>'+placeText[theme(i)]+'</p><p>Откроется после уровня '+(chapterStart(i)-1)+'.</p>'+action('city','В город'));
+  show('locked',header('Уровни '+range,chap(i))+'<p>'+placeText[id]+'</p><p>Откроется после уровня '+(chapterStart(i)-1)+'.</p>'+action('city','В город'));
   return
  }
- const size=last(i)-chapter+1,done=levels.slice(chapter,chapter+size).filter((_,j)=>data.album[chapter+j]).length;
- const next=frontier(),complete=done===size;
- const grid=levels.slice(chapter,chapter+size).map((l,j)=>{
-  const n=j+chapter,won=data.album[n],lock=!testing&&!won&&Loom.meet[n]>next;
+ const houses=lane(id),h=Streets.height(id),doors=Streets.points(id);
+ const done=houses.filter(o=>o.done).length;
+ const pins=houses.map(({first,last,name,open,current,done},k)=>{
+  const {x,yLabel}=doors[k],text=first+'–'+last;
+  const kind=done?'sewn':!open?'closed':current?'nextDoor':'';
+  const icon=done?Stitch('check'):open?current?Stitch('play'):'':'<i class="sewnLock"></i>';
+  return '<button class="door '+kind+'" data-do="yard'+k+'" style="left:'+x/3.6+'%;top:'+yLabel*100/h+'%;height:'+12100/h+'%" aria-label="'+name+' · уровни '+text+(done?' · пройдено':!open?' · после уровня '+(first-1):'')+'" '+(current?'aria-current="step"':'')+'><span>'+icon+text+'</span></button>'
+ }).join('');
+ const here=houses.find(o=>o.current),goal=here||houses.find(o=>!o.done&&canPlay(o.first));
+ const n=here?routePin():goal?clamp(frontier(),goal.first,goal.last):frontier();
+ const more=goal?goal.name:done===houses.length?'Все домики пройдены':'Уровни '+range;
+ const cta=goal&&canPlay(n)?action('hop'+n,(testing?'Тест':n===stageNo(game)&&game.turn&&!game.end&&!game.hard?'Продолжить':'Играть')+' · Уровень '+n):
+  done===houses.length?action('challengers',Stitch('paw')+'Сложные уровни'):action('advance','К уровню '+frontier());
+ show('home','<div class="laneTitle">'+header(districts[page]+' · '+(id+1)+' из 12',chap(i))+'</div>'+
+  '<div class="street" style="aspect-ratio:360/'+h+'"><canvas id="lane" aria-hidden="true"></canvas>'+pins+'</div>'+
+  '<div class="laneStats"><strong>'+more+'</strong><span>'+Stitch('city')+done+' из '+houses.length+'</span></div>'+
+  '<p class="laneNote">'+(testing?'Тест · победы не сохраняются':goal?'Встреча · '+milestone(n):done===houses.length?'Выбери домик, чтобы заглянуть к котятам':'Первый домик откроется после уровня '+(houses[0].first-1))+'</p>'+
+  cta+'<div class="actions">'+flat('shelf','Все уровни')+flat('story','История')+(goal&&houses.some(x=>x.cat>=0)?flat('challengers','Сложные'):'')+'</div>'+(collected()&&chapter===13?flat('keepsake','Общая открытка'):''));
+ const a=prep(el('lane'),360,h,2),begin=performance.now();
+ let lastFrame=-1;
+ function paint(ms){
+  if(lastFrame>=0&&ms-lastFrame<40)return;
+  lastFrame=ms;Streets.paint(a,id,houses,(ms-begin)*.001,reduced)
+ }
+ paint(begin);if(!reduced)restScene=paint
+}
+function steps(h,dest,title=''){
+ let html='<section class="stops">'+(title?'<h2>'+title+'</h2>':'')+'<div>';
+ for(let num=h.first;num<=h.last;num++){
+  const done=Loom.won(data,...Loom.pair(num)),meet=Loom.meet.includes(num);
+  html+='<button data-do="hop'+num+'" aria-label="Уровень '+num+(meet?' · '+levels[Loom.helpers[num]].name:'')+(done?' · пройден':'')+'" '+(done?'class="stitched"':'')+(dest===num?' aria-current="step"':'')+(!canPlay(num)?' disabled':'')+(meet?' data-meet aria-description="Встреча с котёнком"':'')+'>'+num+'</button>'
+ }
+ return html+'</div></section>'
+}
+function house(k=yardId){
+ const id=theme(chapter),h=lane(id)[k];
+ if(!h)return;
+ yardId=k;
+ const title=header(chap(chapter)+' · '+h.first+'–'+h.last,h.name);
+ const size=h.hi-h.lo+1;
+ const grid=levels.slice(h.lo,h.hi+1).map((l,j)=>{
+  const n=j+h.lo,won=data.album[n],lock=!won&&!canPlay(Loom.meet[n]);
   const status=won?data.medals[n]?'Золотая лапа':'Дома':'Уровень '+Loom.meet[n];
   return '<button class="patch '+(!won&&!lock?'current':'')+'" data-do="room'+n+'" aria-label="'+l.name+' · '+Loom.rank(n).name+' · '+status+'" '+(lock?'disabled':'')+'><canvas id="l'+n+'"></canvas><b>'+l.name+'</b>'+Loom.tag(n)+'</button>'
  }).join('');
- const titleBanner='<div class="vista v'+chapter+'"><canvas id="scene"></canvas><div class="count">Уровни '+chapterStart(chapter)+'–'+Loom.meet[last(i)]+' · '+done+'/'+size+'</div><h1 id="modalTitle">'+chap(chapter)+'</h1></div>';
- const play=testing?action('demo'+chapterStart(i),'Тест · Уровень '+chapterStart(i)):complete?action('challengers',Stitch('paw')+'Сложные уровни'):action('advance','Дальше · Уровень '+next);
- const text=testing?'Тестовый просмотр · изменения не сохраняются':complete?'Коснись котёнка, чтобы увидеть его узор.':'Следующая встреча · '+milestone(next);
- show('home',titleBanner+'<p class="story">'+text+'</p><div class="patches '+(size===7?'seven':'')+'">'+grid+'</div>'+play+'<div class="actions">'+flat('rarity','Редкость')+flat('shelf','Все уровни')+flat('story','История')+'</div>'+(collected()&&chapter===13?flat('keepsake','Общая открытка'):''));
-
- Town.vista?.(prep(el('scene'),376,106,2),theme(i));
- for(let j=0;j<size;j++){
-  const i=j+chapter,l=levels[i],a=prep(el('l'+i),104,86,2),won=data.album[i],lock=!testing&&!won&&Loom.meet[i]>next,cur=!won&&!lock;
+ const n=h.current?routePin():clamp(frontier(),h.first,h.last);
+ const label=h.done?'Сыграть снова':n===stageNo(game)&&game.turn&&!game.end&&!game.hard?'Продолжить':'Играть';
+ const tip=!canPlay(h.first)?'Уровни откроются после '+(h.first-1)+'-го.':h.done?'Коснись котёнка, чтобы посмотреть его узор.':'Сердечком отмечена встреча с котёнком.';
+ show('house',title+'<div class="patches tenants" style="--cats:'+size+'">'+grid+'</div>'+
+  '<p class="weft">'+tip+'</p>'+steps(h,canPlay(n)?n:-1)+
+  (canPlay(n)?action('hop'+n,label+' · '+n):action('advance','К уровню '+frontier()))+
+  '<div class="actions">'+flat('back','Все домики')+flat('rarity','Редкость')+'</div>');
+ for(let i=h.lo;i<=h.hi;i++){
+  const l=levels[i],a=prep(el('l'+i),104,86,2),won=data.album[i],lock=!won&&!canPlay(Loom.meet[i]),cur=!won&&!lock;
   const x=52,y=42,r=cur?39:35;
   circ(a,x,y+2,r,lock?'#cea77c':'#784044');
   circ(a,x,y,r,lock?'#edded0':cur?'#ffb753':'#356278',lock?'#bc9878':cur?'#bc6348':'#193647',1.6);
@@ -1394,7 +1474,7 @@ function viewCat(i,origin=mode){
  viewed=i;viewOrigin=origin;
  const l=levels[i],item=data.album[i];
  const {goal,bonuses,resumed}=trialInfo(i);
- show('albumItem',header('Встреча · '+Loom.meet[i]+' · '+l.scene,l.name)+'<button data-do="rarity">'+Loom.tag(i)+'</button><div class="sampler">'+Loom.strip(data,i)+'</div>'+'<canvas id="reward"></canvas><div class="stitchBio"><p>'+Tales.bios[i]+'</p><details><summary>Как мы встретились</summary><p>'+Tales.beats[i]+'</p><small>Где погладить · '+Soul.get(i).hint+'</small></details></div>'+
+ show('albumItem',header(houseName(Loom.meet[i])+' · Уровень '+Loom.meet[i],l.name)+'<button data-do="rarity">'+Loom.tag(i)+'</button><div class="sampler">'+Loom.strip(data,i)+'</div>'+'<canvas id="reward"></canvas><div class="stitchBio"><p>'+Tales.bios[i]+'</p><details><summary>Как мы встретились</summary><p>'+Tales.beats[i]+'</p><small>Где погладить · '+Soul.get(i).hint+'</small></details></div>'+
  '<div class="trial"><b>Сложный · '+goal+'</b><small>'+bonuses+'</small>'+
  action('hard',Stitch('paw')+(resumed?'Продолжить на сложном':'Сыграть на сложном'))+'</div>'+
  '<div class="actions">'+action('post',Stitch('album')+'Открытка','minor')+action('quiet',Stitch('paw')+'Погладить','minor')+'</div>'+(Loom.meet[i]<=frontier()?flat('redo','Повторить встречу · '+Loom.meet[i]):flat('shelf','Перейти к узорам')));
@@ -1432,16 +1512,19 @@ function result(){
   o.body=award;o.stats='Золотые лапы · '+paws()+' из 100';
   o.actions=action('leave','Вернуться к игре')+(paws()===100?action('grand','Сто золотых лап','minor'):action('challengers','Другой сложный уровень','minor'))+pair(flat('rewards','Награды'),town)
  }else{
-  const next=frontier(),first=meet&&claimed&&fresh;
+  const next=frontier(),first=meet&&claimed&&fresh,visit=meet&&fresh&&!claimed;
+  const homeDone=meet&&fresh&&lane(theme(i)).find(h=>h.last===n&&h.done);
   const tally=Loom.tally(data,i),size=Loom.plots[i].length;
   const made=tally===size;
   const nextId=nextMeeting(next);
-  o.title=finish&&fresh?'Тысяча стежков!':first?l.name+' дома!':cap?'Том '+(g.book+1)+' готов!':!fresh?'Как уютно!':made?'Узор готов!':g.maxChain>=3?'Вот это цепочка!':['Мягче облачка!','Ещё один стежок!','Мур-р-р, тепло!','Лапки в тепле!'][n%4];
-  o.body=finish&&fresh?'Клубочек закончил последний узор. Теперь все сто котят на одном пледе.':first?Tales.beats[i]:cap&&!finish?'Готов новый узор. Дальше — «'+Kittens.books[g.book+1].name+'».':
+  o.title=finish&&fresh?'Тысяча стежков!':first?l.name+' дома!':visit?l.name+' в гостях!':cap?'Том '+(g.book+1)+' готов!':!fresh?'Как уютно!':made?'Узор готов!':g.maxChain>=3?'Вот это цепочка!':['Мягче облачка!','Ещё один стежок!','Мур-р-р, тепло!','Лапки в тепле!'][n%4];
+  o.body=finish&&fresh?'Клубочек закончил последний узор. Теперь все сто котят на одном пледе.':first||visit?Tales.beats[i]:cap&&!finish?'Готов новый узор. Дальше — «'+Kittens.books[g.book+1].name+'».':
    !fresh?'Повторная игра. Рекорд на этом уровне · '+journey(g.book).done[g.stage]+' '+wordMoves(journey(g.book).done[g.stage])+'.':
    nextId>=0?'Следующая встреча · '+milestone(next)+'.':finish?'Все сто котят вплели свои узоры в один плед.':'Вышиваем общий плед. Осталось стежков · '+(1000-total)+'.';
   o.stats=first?'Дома · '+residents().length+' из 100':(fresh?'Узор · '+tally+' из '+size:g.turn+' '+wordMoves(g.turn))+'   ·   '+total+'/1000';
-  const forward=testing?action('shelf','Тест · К томам'):finish?action('cloth','Мой плед · 1000 стежков'):cap?action('volume'+Loom.focus(data),'Том '+(Loom.focus(data)+1)+' · '+Kittens.books[Loom.focus(data)].name):action('advance','Дальше · Уровень '+next);
+  if(homeDone)o.stats='Домик пройден · '+homeDone.name+(first?' · '+residents().length+'/100':'');
+  const going=homeDone&&!finish&&next===n+1;
+  const forward=testing?action('shelf','Тест · К томам'):finish?action('cloth','Мой плед · 1000 стежков'):cap?action('volume'+Loom.focus(data),'Том '+(Loom.focus(data)+1)+' · '+Kittens.books[Loom.focus(data)].name):action('advance',going?Stitch('city')+houseName(next)+' · '+next:'Дальше · Уровень '+next);
   const more=meet&&data.album[i]?action('trial',Stitch('paw')+(data.medals[i]?'Сложный · Лапа получена':'Сложный · За золотую лапу'),'minor'):flat('shelf',Stitch('album')+'Мой плед');
   o.actions=(fresh&&!meet?Loom.strip(data,i,true):'')+forward+(meet?more:'')+pair(flat('post',Stitch('album')+'Открытка'),town) +(!meet&&!testing?more:'')+
    (data.album[i]&&!claimed?flat('keep','Заменить плед в домике'):'')+(allHome()&&finish?flat('grand','Общая открытка со всеми котятами'):'')
@@ -1500,7 +1583,7 @@ function shelf(origin=mode){
  show('shelf',header('Пройдено '+total+' из 1 000','Тысяча стежков')+
  (testing?'<p class="testNotice">Тестирование · прогресс не сохраняется</p>':'')+
  '<canvas id="quilt" aria-label="Твой плед из пройденных уровней"></canvas>'+
- '<p class="weft">'+(total===1000?'Последняя ниточка на месте. Твой плед готов!':'За каждый новый уровень в плед вплетается один стежок. Собери весь рисунок за десять томов.')+'</p>'+
+ '<p class="weft">'+(total===1000?'Последняя ниточка на месте. Твой плед готов!':'За каждый новый уровень в плед вплетается один стежок. В городе 12 локаций и 55 домиков.')+'</p>'+
  (total===1000?action('cloth','Открытка с пледом'):action('volume'+head,'Том '+(head+1)+' · '+Kittens.books[head].name))+
  action('story',Stitch('album')+'История города','minor')+(testing?flat('endTest','Вернуть обычную игру'):'')+
  '<div class="volumes">'+rows+'</div>'+flat('rarity','Редкость котят'));
@@ -1519,14 +1602,8 @@ function volume(b){
   html+='<div class="sampler">'+(nextMeeting(numbered(b,dest))>=0?'Встреча · '+milestone(numbered(b,dest))+' '+Loom.tag(nextMeeting(numbered(b,dest))):'Все котята дома')+'</div>'+
    action('read'+b,(run?.turn?'Продолжить':n===100?'Снова':'Играть')+' · '+numbered(b,dest)+' · '+levels[Loom.helpers[numbered(b,dest)]].name);
   if(n===100&&b<9)html+=action('volume'+(b+1),'Дальше · Том '+(b+2),'minor');
-  for(let first=0;first<100;first+=20){
-   const lastId=first+19;
-   html+='<section class="stops"><h2>'+'Уровни '+numbered(b,first)+'–'+numbered(b,lastId)+'</h2><div>';
-   for(let i=first;i<=lastId;i++){
-    const done=Loom.won(data,b,i),num=numbered(b,i),here=dest===i,meet=Loom.meet.includes(num);
-    html+='<button data-do="stop'+i+'" aria-label="Уровень '+num+' · '+levels[Loom.helpers[num]].name+(done?' · пройден':'')+'" '+(done?'class="stitched"':'')+(here?' aria-current="step"':'')+(!testing&&!done&&i>Loom.front(data,b)?' disabled':'')+(meet?' data-meet aria-description="Встреча с котёнком"':'')+'>'+num+'</button>'
-   }
-   html+='</div></section>'
+  for(const id of b?[b+2]:[0,1,2]){
+   for(const h of lane(id))html+=steps(h,numbered(b,dest),h.name+' · '+h.first+'–'+h.last)
   }
  }
  show('volume',html.replace('<section class="stops">','<p class="weft">Сердечко отмечает встречу с котёнком.</p><section class="stops">'))
@@ -1551,7 +1628,7 @@ function clothCard(){
 }
 function playNumber(num,force=false){
  const [b,i]=Loom.pair(num);
- if(!Number.isInteger(num)||num<1||num>1000||!testing&&(!Loom.open(data,b)||i>Loom.front(data,b)&&!Loom.won(data,b,i)))return;
+ if(!canPlay(num))return;
  if(game.hard)leaveHard();
  if(!force&&!game.end&&game.book===b&&game.stage===i){close();return}
  save();
@@ -1594,12 +1671,14 @@ paper.addEventListener('click',e=>{
  if(v.startsWith('text')){readPart(+v.slice(4));return}
  if(v.startsWith('volume')){volume(+v.slice(6));return}
  if(v.startsWith('read')){const b=+v.slice(4);playNumber(numbered(b,data.journeys[b]?.active?.stage??Loom.front(data,b)));return}
- if(v.startsWith('stop')){playNumber(numbered(bookPage,+v.slice(4)));return}
  if(v.startsWith('hardplay')){hardStart(+v.slice(8));return}
  if(v.startsWith('chHard')){trials(+v.slice(6),trialFrom);return}
  if(v==='areas'){chooseArea(el('areas').hidden);return}
  if(v==='lookOut'){watchTown();return}
- if(v.startsWith('page')){chooseArea(false);Town.move(+v.slice(4));return}
+ if(v==='returnHome'){chooseArea(false);Town.focus(theme(destination()));return}
+ if(/^loc[0-9]+$/.test(v)){chooseArea(false);Town.focus(+v.slice(3));return}
+ if(v.startsWith('yard')){house(+v.slice(4));return}
+ if(v.startsWith('hop')){playNumber(+v.slice(3));return}
  if(v.startsWith('chapter')){home(+v.slice(7));return}
  if(v.startsWith('room')){const i=+v.slice(4);if(data.album[i])viewCat(i);else playNumber(Loom.meet[i]);return}
  if(v.startsWith('pick')){const i=+v.slice(4);quiet(i,quietOrigin,chooseFor==='scarf'||visitPet,chooseFor==='scarf'?0:heldTime);return}
@@ -1609,7 +1688,7 @@ paper.addEventListener('click',e=>{
   beginTest,endTest:()=>{if(testing)location.reload()},forgetTest:releasePermit,
   grand,keepsake,keep:()=>{const i=hero(game),old=data.album[i];if(!old)return;old.rows=record().rows;claimed=true;save();result()},
   help,back,close,post:postcard,undo,rewards,
-  quiet:()=>quiet(mode==='albumItem'?viewed:favorite(),mode,mode==='albumItem'),city:()=>city(['pause','hardWin','result'].includes(mode)?area(place(game)):page),
+  quiet:()=>quiet(mode==='albumItem'?viewed:favorite(),mode,mode==='albumItem'),city:()=>city(['pause','hardWin','result'].includes(mode)?area(destination()):page),
   continue:continueRun,leave:()=>{leaveHard();close()},
   scarf:()=>{quietOrigin='rewards';chooser('scarf')},
   challengers:()=>mode==='rewards'&&rewardFrom==='trials'?trials(trialChapter,trialFrom):trials(),

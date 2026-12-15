@@ -403,7 +403,42 @@ function expedition(i,b){
  }
  return l;
 }
-function levelFor(i,hard=false,book=0){
+// A stage is the player's place in a book. A layout is a stable index
+// into the tested boards, seeds, queues and tutorials. Keep them separate
+// so a new route cannot alter a running game or a resident's hard trial.
+const itinerary=Array.from({length:1000},(_,i)=>i%100);
+// Harbour. Roof wind, the moon, sheets, rain, then the first lamps in
+// sight of the beacon. From 64 on, the original order already fits.
+[
+ 1,2,3,4,5,6,38,39,40,41,44,42,7,
+ 8,9,10,11,12,13,47,48,49,
+ 20,21,22,23,24,25,26,56,58,62,50,51,52,
+ 14,15,43,45,46,16,17,53,54,55,28,27,
+ 18,19,29,30,31,32,33,34,35,36,37,57,59,60,61,63
+].forEach((n,i)=>itinerary[i]=n-1);
+// Move the later ranked encounters within each book. Work backwards so
+// even overlapping moves (e.g. 843 -> 855 -> 864) preserve every board.
+for(const [a,b] of [
+ [168,179],[183,192],
+ [255,267],[268,279],[283,288],
+ [355,365],[368,378],[383,386],
+ [443,457],[455,467],[468,478],[483,490],
+ [543,555],[555,567],[568,577],[583,586],
+ [643,653],[655,663],[668,674],[683,686],
+ [732,744],[743,756],[755,769],[768,779],[783,787],
+ [822,833],[832,843],[843,855],[855,864],[868,878],[883,888],
+ [905,910],[913,922],[922,931],[932,942],[943,955],[955,963],[968,973],[983,987]
+].reverse()){
+ [itinerary[a-1],itinerary[b-1]]=[itinerary[b-1],itinerary[a-1]];
+}
+function layoutFor(i,hard,book,route){
+ if(route!==12||hard&&!book||!levels[i]||!books[book])return i;
+ return itinerary[100*book+Number(i)];
+}
+function levelFor(i,hard=false,book=0,route=12){
+ return physicalLevel(layoutFor(i,hard,book,route),hard,book);
+}
+function physicalLevel(i,hard,book){
  if(book&&levels[i]&&Number.isInteger(book)&&books[book])return expedition(i,book);
  const l=levels[i];
  if(!l||!hard||!hardLimits[i])return l;
@@ -479,13 +514,14 @@ function countLights(mask){
  return n
 }
 class Board {
- constructor(i=0,emit=()=>{},hard=false,book=0){
+ constructor(i=0,emit=()=>{},hard=false,book=0,route=12){
   this.book=Number.isInteger(book)&&books[book]?book:0;this.imprint=0;this.gates=0;
-  this.stage=i; this.hard=!this.book&&!!hard; this.level=levelFor(i,this.hard,this.book); this.emit=()=>{}; this.id=0; this.list=[]; this.rows=[]; this.stars=0;this.lit=0;
+  this.stage=i; this.hard=!this.book&&!!hard; this.layout=layoutFor(i,this.hard,this.book,route);
+  this.level=physicalLevel(this.layout,this.hard,this.book); this.emit=()=>{}; this.id=0; this.list=[]; this.rows=[]; this.stars=0;this.lit=0;
   this.pins=this.level.pins.map(([x,y,r])=>({x,y,r,vx:0,vy:0,pin:true})); this.t=0;
   this.sheet=this.level.rail?setRail({impact:0},this.level.rail,this.level.rail[3]):null;
   this.gift=0;this.turn=0;this.next=0;this.block=0;this.end='';this.danger=0;this.chain=0;this.maxChain=0; this.flying=null;this.link=null;this.pending=false;
-  this.lastMerge=-2;this.after=0; this.queue=[];this.seed=10091+i*127;this.makeQueue();
+  this.lastMerge=-2;this.after=0; this.queue=[];this.seed=10091+this.layout*127;this.makeQueue();
   this.level.start.forEach(([x,k,b],j)=>this.add(k,x,B-R[k]-(j>=5?104:0),!!b));
   for(let n=0;n<240;n++)this.integrate(STEP,true);
   this.emit=emit;this.aim=this.suggest();
@@ -838,7 +874,7 @@ class Board {
    return;
   }
   if(pair&&this.block<=0){
-   this.link=pair;this.pending=false;this.aimAt(this.stage===0||this.stage===13&&this.turn===1?this.suggest():this.stage===7&&this.turn===1?135:W/2);this.emit('link',{x:this.aim,y:50});return;
+   this.link=pair;this.pending=false;this.aimAt(this.layout===0||this.layout===13&&this.turn===1?this.suggest():this.layout===7&&this.turn===1?135:W/2);this.emit('link',{x:this.aim,y:50});return;
   }
   if(this.list.some(a=>a.y-a.r<LINE&&this.t-a.born>.72))this.danger+=dt;
   else this.danger=Math.max(0,this.danger-3*dt);
@@ -849,12 +885,16 @@ class Board {
  }
  save(){
   const {stage,t,id,gift,turn,list,rows,stars,lit,chain,maxChain,aim,block,danger,flying,lastMerge,after,pending,sheet}=this;
-  return {...(this.book?{book:this.book,imprint:this.imprint,gates:this.gates}:{}),hard:this.hard,stage,t,id,gift,turn,list,rows,stars,lit,chain,maxChain,aim,block,danger,flying,lastMerge,after,pending,sheet,linked:!!this.link};
+  return {...(this.layout!==stage?{route:12}:{}),...(this.book?{book:this.book,imprint:this.imprint,gates:this.gates}:{}),hard:this.hard,stage,t,id,gift,turn,list,rows,stars,lit,chain,maxChain,aim,block,danger,flying,lastMerge,after,pending,sheet,linked:!!this.link};
  }
  static load(s,emit){
-  if(!s||s.book!==undefined&&(!Number.isInteger(s.book)||!books[s.book]||s.book&&s.hard)||!levels[s.stage]||!Array.isArray(s.list)||s.turn<0||s.turn>levelFor(s.stage,s.hard,s.book).moves+(s.gift===1?1:0))throw Error('save');
+  // Old snapshots, including nested rewinds, always used the stage as
+  // their layout. Keep that convention until this exact attempt ends.
+  if(!s||s.route!==undefined&&s.route!==12)throw Error('save');
+  const route=s.route??11;
+  if(s.book!==undefined&&(!Number.isInteger(s.book)||!books[s.book]||s.book&&s.hard)||!Number.isInteger(s.stage)||!levels[s.stage]||!Array.isArray(s.list)||s.turn<0||s.turn>levelFor(s.stage,s.hard,s.book,route).moves+(s.gift===1?1:0))throw Error('save');
   if(s.book&&(!Number.isFinite(s.imprint)||s.imprint<0||s.imprint>W||!Number.isInteger(s.gates)||s.gates<0||s.gates>3))throw Error('book save');
-  const g=new Board(s.stage,emit,s.hard,s.book);
+  const g=new Board(s.stage,emit,s.hard,s.book,route);
   for(let k of Object.keys(g.save()))if(k!=='linked'&&s[k]!==undefined)g[k]=s[k];
   if(g.book)g.syncBook();
   if(s.linked)g.link=g.pair();

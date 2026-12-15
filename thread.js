@@ -2,13 +2,7 @@
 const Thread=(()=>{
 'use strict';
 const {circ,grad,draw,box,line,glint}=Art,{sin,cos,PI}=Math;
-function cat(c,i,x,y,r,t,o={}){
- const q=t*2.72+i*2.39,b=sin(q),tw=sin(t*5.6+i*7);
- const blink=(t+17+i*3.57)%(3.12+i%4*.78)<.12;
- Art.cat(c,Kittens.levels[i].cat,x,y-b*r*.012,r,{id:i,scaleX:1-b*.012,scaleY:1+b*.015,tilt:.025*sin(q*.7),
-  tail:.23*tw+.11*sin(q+2),earR:.04*tw+.19*Math.pow(Math.max(0,sin(q*.57)),16),earL:.055*b,look:.25*sin(q*.57),
-  face:blink?'blink':'open',...o})
-}
+function cat(c,i,x,y,r,t,o={}){Cast.cat(c,i,x,y,r,t,o)}
 function glow(c,x,y,r,col='#ffdb83',alpha=.5){
  if(r<.1||alpha<=0)return;
  c.save();c.globalAlpha*=Math.min(1,alpha);
