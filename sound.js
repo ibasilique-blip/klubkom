@@ -5,6 +5,8 @@ const Sound=(()=>{
 const Audio=typeof window!=='undefined'&&(window.AudioContext||window.webkitAudioContext);
 const bank=null; // portable build embeds the same MP3s here
 const musicKeys=['harbour','hills','square','heights','basket','rest'];
+const stars=['starlight','starlight1','starlight2'];
+const remixed=new Set([...stars,'purr','purr1','purr2','sea']);
 const loops=48,cache=new Map(),fetching=new Map(),activeSounds=new Set(),profiles=new Map(),lastTake={};
 const clamp=x=>Math.max(0,Math.min(1,x)),now=()=>ctx.currentTime;
 let ctx,out,fxBus,scoreBus,enabled=false,sleeping=false,watch,reported='',bound=false,waiting=false,blocked=false,stalled=false;
@@ -33,7 +35,7 @@ function profile(id){
  // Three separate voices, reshaped by each kitten's weight, breath and disposition.
  const take=(id*7+Math.floor(id/8))%3;
  const p=Object.freeze({id,take,key:['purr','purr1','purr2'][take],
-  rate:.876+.156*n+.133*soul.energy,shade:-3.8+timbre*6+2.7*soul.energy,
+  rate:.876+.156*n+.133*soul.energy,shade:-2.6+timbre*4+1.6*soul.energy,
   warmth:2.6*soul.gentle-1.6*n,offset:timbre*.81,attack:.11+.16*soul.gentle,
   length:2.27+.29*soul.beats+.23*n,energy:soul.energy,gentle:soul.gentle});
  profiles.set(id,p);return p
@@ -48,7 +50,7 @@ async function bytes(k){
   for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
   return a.buffer
  }
- const response=await fetch('audio/'+k+'.mp3?v=9',{cache:'force-cache'});
+ const response=await fetch('audio/'+k+'.mp3?v='+(remixed.has(k)?14:9),{cache:'force-cache'});
  if(!response.ok)throw Error('Missing audio '+k);
  return response.arrayBuffer()
 }
@@ -234,8 +236,13 @@ function score(){
  })
 }
 // Alternate actual paw contacts. This shuffle does not consume game randomness.
-let pad=0;
+let pad=0,starStep=0;
 function variation(key){
+ // Three tiny phrases share the notes and felt attack of the basket song.
+ if(key==='starlight'){
+  const take=[0,1,0,2,1,2,0,2,1][starStep];
+  starStep=(starStep+1)%9;return stars[take]
+ }
  if(key==='paw'){
   const take=[0,2,1,0,1,2,0,2,1,2,0,1][pad];
   pad=(pad+1)%12;return 'paw'+take
@@ -268,6 +275,7 @@ function effect(name,gain=.45,rate=1,delay=0,preview=false){
 function prime(keys){
  if(!enabled||!effects||!visible()||!ctx)return false;
  for(const k of keys)if(!cache.has(k)&&!fetching.has(k))sample(k);
+ if(keys.includes('starlight'))for(const k of stars.slice(1))sample(k);
  return true
 }
 function test(){
@@ -281,16 +289,19 @@ function prepare(id){
  const key=profile(id).key;
  if(!cache.has(key))sample(key)
 }
-function purr(id=0,preview=false){
+function purr(id=0,preview=false,victory=false){
  const p=profile(id),ticket=++request,stamp=epoch;
+ // A cascade can still be ringing or waiting for its decode at the
+ // finishing move. Let that tail fall away before the kitten answers.
+ if(victory){++phraseId;stop(phrase,.145);phrase=null}
  if(!effects&&!preview)return;
  play(()=>sample(p.key).then(b=>{
   if(!b||!active()||stamp!==epoch||request!==ticket)return;
   stop(reply,.12);reply=source(b,preview?out:fxBus,p.rate,false,p);
-  const a=reply.g.gain,t=now()+.008,d=p.length;
-  a.setValueAtTime(0,t);a.linearRampToValueAtTime(.77,t+p.attack);
-  a.setValueAtTime(.77,t+d-.63);a.linearRampToValueAtTime(0,t+d);
-  reply.src.start(t,p.offset*(b.duration-d*p.rate-.1));reply.src.stop(t+d+.03)
+  const a=reply.g.gain,t=now()+(victory?.108:.008),d=p.length;
+  a.setValueAtTime(0,t);a.linearRampToValueAtTime(.74,t+p.attack);
+  a.setValueAtTime(.74,t+d-.63);a.linearRampToValueAtTime(0,t+d);
+  reply.src.start(t,p.offset*Math.max(0,b.duration-d*p.rate-.1));reply.src.stop(t+d+.03)
  }),1500)
 }
 function syncPet(){
@@ -316,14 +327,15 @@ function pet(id,value){
  heat=clamp(value||0);petId=id;syncPet()
 }
 function ambience(){
- if(!wantedSea){stop(seaBed,.63);seaBed=seaPromise=null;return}
+ if(!wantedSea){stop(seaBed,.97);seaBed=seaPromise=null;return}
  if(!active()||seaBed||seaPromise||!effects)return;
  const token=seaPromise={};
  sample('sea').then(b=>{
   if(token!==seaPromise)return;
   seaPromise=null;if(!b||!active()||!wantedSea||!effects)return;
   seaBed=source(b,fxBus,1,true);
-  seaBed.src.start();glide(seaBed.g.gain,.57,1.24)
+  // A far shoreline, behind the quietest breathing arrangement.
+  seaBed.src.start();glide(seaBed.g.gain,.145,2.2)
  })
 }
 function sea(on){wantedSea=!!on&&enabled&&visible();ambience()}

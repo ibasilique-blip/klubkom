@@ -1,7 +1,7 @@
 /* Two bookends of the story. The two knots always belong to the player. */
 const Bookends=(()=>{
 'use strict';
-const {draw,circ,line,box,grad,heart,glint,weave,paw}=Art;
+const {draw,circ,line,box,grad,heart,glint,weave}=Art;
 const {cat,bird,star,cloud,basket,cord,glow}=Thread;
 const {PI,sin,cos}=Math;
 const cut=a=>Math.max(0,Math.min(a,1));
@@ -130,9 +130,23 @@ function rooftops(c,t){
  const dive=ease(t,1.94,3.38);
  const x=136+28*sin(4*t)+63*dive,y=205+38*sin(4*t+.7)+72*dive;
  bird(c,x-105-123*dive,y+44+12*hop,34+13*t,t,-.35*hop);
- invitation(c,x,y,30+13*t+254*dive**5,-.27+t*4.1)
+ invitation(c,x,y,30+13*t+606*dive**8,-.27+t*4.1)
 }
 function prologue(c,t){
+ // A star sweeps across the whole frame, carrying the eye from one
+ // set to the next. At the splice the lens is completely covered.
+ play(c,t);
+ const a=t-3.15,b=t-6.5;
+ if(Math.abs(a)<.52){
+  const u=(a+.52)/1.04;
+  invitation(c,180+620*a,262-144*a,648*sin(u*PI)**3,3.5*a)
+ }
+ if(b>=0&&b<.44){
+  const z=ease(b,0,.44);
+  invitation(c,220-109*z,315-450*z,658*(1-z)+38*z,13.465+2.58*z)
+ }
+}
+function play(c,t){
  if(t<3.15){
   const wind=ease(t,1.85,2.9),lift=ease(t,2.29,3.05),dip=bump(t,1.6,2.36);
   windowSeat(c,t,wind);
@@ -154,68 +168,85 @@ function prologue(c,t){
   return
  }
  if(t<6.5){rooftops(c,t-3.15);return}
- if(t<11.36){
-  // One invitation lands on the tip of a sleeping nose. Inhale twice.
-  const s=t-6.5,down=ease(s,0,1.27),breath=bump(s,1.68,2.38)+bump(s,2.44,3.26);
-  const push=ease(s,1.3,2.46),wind=bump(s,3,4.1);
-  const recoil=bump(s,3.13,3.62),flight=ease(s,3.23,4.7),spring=bump(s,3.41,4.05);
-  const y=295+5*cos(t*2.4)-13*breath+31*recoil-24*spring;
-  at(c,180,301,1+.44*push-.59*ease(s,3.23,3.92),()=>{
-   c.translate(-180,-301);windowSeat(c,t,wind);
-   cushion(c,180,390,275,-.036);
-   cat(c,0,180,y,115,t,{sleep:s<1.36,face:s<1.7?'open':s<3.65?'ooh':'twinkle',
-    lookY:1-2*flight,brow:1,blink:Math.max(breath*.86,recoil),look:sin(t*2)*.11,
-    talk:.11+.77*breath,scaleY:1+.11*breath-.24*recoil,scaleX:1-.07*breath+.16*recoil,
-    tilt:.04*sin(t*2)-.1*breath+.17*spring,earL:.29*recoil,earR:-.22*recoil,pawL:spring*.66,pawR:spring*.68});
-   const x=180-87*(1-down)*cos(s*5)+36*flight;
-   invitation(c,x,y+9-267*(1-down)-202*flight-13*bump(s,1.23,1.57),28+46*flight,(1-down)*4+.15*breath+flight*6.3);
-   flash(c,180,299,(s-3.18)*1.42)
-  });return
- }
- if(t<13.85){
-  const s=t-11.36,flip=ease(s,.47,1.22),w=ease(s,1.97,2.49);
-  glow(c,180,270,233,'#ffac63',.62);
-  for(let j=0;j<18;j++){
-   const a=j*2.4+.16*t,r=111+4*j+9*sin(t*3+j);
-   glint(c,180+cos(a)*r,270+sin(a)*r,5+4*cos(j+t*2),'#fff6b3')
+ // Pull back as the invitation approaches the lens. The exact same
+ // nose and star poses bookend both the moving plate and the canvas take.
+ const inside=t>7.81&&t<12.81;
+ const now=t<=7.81?t:inside?7.81+(t-7.81)*.626:10.94+t-12.81;
+ const s=now-6.5,down=ease(s,0,1.27),breath=bump(s,1.68,2.38)+bump(s,2.44,3.26);
+ const push=ease(s,1.3,2.46),wind=bump(s,3,4.1);
+ const recoil=bump(s,3.13,3.62),flight=ease(s,3.23,4.7),spring=bump(s,3.41,4.05);
+ const study=ease(t,12.81,13.92),flip=ease(t,13.37,14.23),away=ease(t,14.92,16.19);
+ const idea=ease(t,14.52,15.37),look=ease(t,15.45,15.86);
+ const press=bump(t,15.86,16.6),nudge=bump(t,16.28,16.96),ball=ease(t,16.59,19.51);
+ const run=ease(t,17.02,19.4),hurdle=ease(t,19.03,20.24),air=sin(PI*hurdle);
+ const land=bump(t,20.01,20.62),rise=ease(t,20.36,21.4),lean=ease(t,21.45,22.91);
+ const excited=sin(PI*run),hop=Math.abs(sin(PI*run*3.2))*excited;
+ const track=518*run+202*hurdle;
+ const zoom=1+.44*push-.59*ease(s,3.23,3.92)+.15*study-.16*idea+.47*rise;
+ const x=180+57*nudge+533*run+187*hurdle+10*lean;
+ const y=295+(5*cos(now*2.4)-13*breath+31*recoil-24*spring)*(1-idea)+26*idea+16*press+17*nudge+21*run-45*hop-172*air+21*hurdle+25*land-69*rise-7*lean;
+ const r=115-28*study-22*idea+13*rise;
+ const px=298+698*ball-22*rise,py=376-42*Math.abs(sin(PI*ball*3))-35*ease(t,18.76,19.51);
+ const dx=180-87*(1-down)*cos(s*5)+36*flight;
+ const dy=295+5*cos(now*2.4)-13*breath+31*recoil-24*spring+9-267*(1-down)-202*flight-13*bump(s,1.23,1.57);
+ const tilt=.04*sin(now*2)-.1*breath+.17*spring-.24*study+.31*look-.28*press+.25*nudge+.15*hop+.32*air-.22*lean;
+ at(c,180,301,zoom,()=>{
+  c.translate(-180-track,-301);
+  // Three connected bays on the same sill, with no jump cut during the chase.
+  const left=track+180-181/zoom,right=track+180+181/zoom;
+  for(let i=-1;i<4;i++){
+   const centre=i*360;
+   if(centre>right||centre+360<left)continue;
+   at(c,centre,0,1,()=>{
+    c.beginPath();c.rect(-.45,-150,361,930);c.clip();
+    box(c,-1,-145,362,185,0,'#54294b');
+    box(c,-1,403,362,363,0,'#1e234a');
+    windowSeat(c,now,wind)
+   })
   }
-  invitation(c,180+306*w,265+9*sin(t*3)-93*w,142+14*flip,.12*cos(3*t)+w*4,flip);
-  flash(c,180,258,(s-.84)*.99);
-  for(const k of [-1,1])paw(c,0,180+k*(97+26*w),422-32*flip+14*sin(t*4+k),42,k,.16);
-  return
- }
- if(t<18.5){
-  const s=t-13.85,look=ease(s,.33,.74),run=ease(s,1.36,3.62),jump=ease(s,3.57,4.52),land=bump(s,4.35,4.7);
-  const ball=ease(s,.94,3.45);
-  c.save();c.translate(-333*run,0);
-  for(let k=0;k<2;k++)at(c,360*k,0,1,()=>windowSeat(c,t,k===0?ball:0));
-  for(let j=0;j<2;j++)at(c,360*j,0,1,()=>table(c,422));
-  const x=96+331*run+91*jump,y=296+17*bump(s,1,1.53)-118*sin(PI*jump)+56*jump+21*land;
-  const px=207+362*ball,py=378+6*ball-23*Math.abs(sin(ball*PI*3));
-  cord(c,'M-5 383C94 414 74 361 145 381Q'+(px-40)+' '+(440-42*ball)+' '+px+' '+py,5);
-  cat(c,0,x,y,58,t,{body:1,tailSide:-1,walk:run&&run<1?s*1.44:undefined,yaw:.7*look,look:.9,lookY:-.95+1.7*look,tilt:-.21+.26*look+.23*sin(PI*jump),face:s<.75?'ooh':s<1.15?'twinkle':jump>.84?'smile':'open',pawR:bump(s,.56,1.41)+.85*jump,pawL:jump,reachR:bump(s,.65,1.46)});
-  Art.yarn(c,px,py-34*ease(s,3.1,3.7),38,.12+ball*8);
-  basket(c,518,404+14*land,243);
-  flash(c,524,350,(s-4.27)*1.88);
-  c.restore();return
- }
- const s=t-18.5,rise=ease(s,0,.62),lean=ease(s,1.06,2.4);
- windowSeat(c,t);glow(c,183,265,173,'#ffbd64',.55);
- const x=173+11*lean,y=346-71*rise-12*bump(s,.34,.99);
- cat(c,0,x,y,97+11*lean,t,{small:true,face:s<.8?'ooh':s>2.63?'smile':'twinkle',tilt:.09-.15*lean,look:0,lookY:.76-.76*lean,brow:.32,talk:.36*bump(s,1.71,2.1)});
- Art.yarn(c,266,358,49,-.1*lean);
- basket(c,180,405,300);
- const bx=123+14*lean,by=359-34*lean;
- cord(c,'M-9 474Q40 399 '+bx+' '+by+' Q216 '+(by+5)+' 268 341',7+3*lean);
- knots(c,bx+33,by+6,1.47+lean*.37);
- paw(c,0,bx,by,24+13*lean,-1,.14);
- paw(c,0,232,378,23,1,.11);
- flash(c,bx+42,by+4,(s-1.92)*.87);
- bird(c,306,152+11*sin(t*4),41,t,-.19)
+  if(t>=14.22){
+   c.save();c.globalAlpha*=ease(t,14.22,15.69);
+   cord(c,'M-80 404C55 433 89 357 148 398Q'+(px-86)+' '+(421+20*sin(ball*PI*6))+' '+px+' '+py,5);
+   c.restore()
+  }
+  const pad=275-67*study-27*idea;
+  if(left<340)cushion(c,180,390+10*press,pad,-.036+.07*nudge);
+  glow(c,x,y,176,'#ffbb63',.28*study+.17*lean);
+  if(right>770)basket(c,900,406+14*land,236,'back');
+  cat(c,0,x,y,r,now,{sleep:s<1.36,
+   face:s<1.7?'open':s<3.65?'ooh':t<14.24?'twinkle':t<15.48?'ooh':t<16.03?'twinkle':air>.2||land>.4?'ooh':t>23.15?'smile':rise>.72?'twinkle':'open',
+   yaw:.75*look*(1-hurdle),lookY:1-2*flight+.51*study+1.25*look-.86*air-.76*lean,
+   look:sin(now*2)*.11-.34*study+1.2*look-.86*rise,brow:1-.64*study,
+   blink:Math.max(breath*.86,recoil,press*.9,land,bump(t,14.03,14.21),bump(t,22.74,23.18)),
+   talk:.11+.77*breath+.38*lean,scaleY:1+.11*breath-.24*recoil-.17*press-.2*land+.09*air,
+   scaleX:1-.07*breath+.16*recoil+.13*press+.15*land-.08*air,
+   tilt,earL:.29*recoil+.3*air+.13*lean,earR:-.22*recoil+.34*hop-.22*press});
+  if(idea>0){
+   c.save();c.globalAlpha*=idea;
+   Art.yarn(c,px+116*(1-idea),py-21*sin(PI*idea),37,.23+ball*13-idea*3);
+   c.restore()
+  }
+  if(right>770)basket(c,900,406+14*land,236,'front');
+  if(rise>0){
+   const bx=884+9*lean,by=392-39*lean;
+   c.save();c.globalAlpha*=rise;
+   cord(c,'M700 444Q770 396 '+bx+' '+by+'Q941 '+(by+22)+' '+px+' '+py,6+2*lean);
+   knots(c,bx+2,by+1,1.1+.25*lean);
+   flash(c,bx+9,by,(t-22.41)*1.13);
+   bird(c,1078-78*rise,174-67*(1-rise)+8*sin(t*3),34,now,-.19);c.restore()
+  }
+  if(away<1){
+   const ax=dx-74*study-306*away,ay=dy+(47+6*sin(t*3))*study-127*away;
+   if(zoom<1.01)glow(c,ax,ay,188,'#ffac63',.31*study);
+   invitation(c,ax,ay,28+46*flight+30*study,(1-down)*4+.15*breath+flight*6.3-.22*study-away*3.8,flip);
+   flash(c,ax,ay,(t-13.85)*1.02)
+  }
+  flash(c,180,299,(s-3.18)*1.42);
+  flash(c,904,355,(t-20.06)*1.89)
+ })
 }
+// Distant neighbours are cached a few at a time during the establishing shot.
 
-// Paint the back rows incrementally. Only the three closest neighbours
-// need fully animated paws once the whole square settles for the night.
 let rows=[],cached=0;
 function gather(count){
  while(cached<count){
@@ -254,17 +285,8 @@ function border(c,y,t){
  }
  weave(c,0,8,360,140,.55);c.restore()
 }
-// A match cut from the island kitten to its reflection. The wave that
-// brings the letter in becomes the stitched edge of the quilt.
-function sleeve(c,id,x,y,r,endX,endY){
- const [edge,light,base,shade]=Art.fur(id);
- const path=new Path2D();
- path.moveTo(endX,endY);path.quadraticCurveTo(x+(endX-x)*.36,y+(endY-y)*.15,x,y);
- draw(c,path,null,edge,r*1.7);
- draw(c,path,null,grad(c,y-r,y+r,light,base,shade),r*1.54)
-}
 function voyage(c,t){
- const w=ease(t,.22,.81),v=ease(t,.75,3.44),zoom=ease(t,2.36,3.6);
+ const w=ease(t,0,.9),v=ease(t,.75,3.44),zoom=ease(t,2.36,3.6);
  if(w<1){
   cat(c,99,180,279,71,t,{look:-.24,lookY:.8,face:'open'});
   table(c,395);cord(c,'M-14 380Q90 427 180 320Q206 355 233 317',3.4);
@@ -287,7 +309,7 @@ function voyage(c,t){
   circ(c,x,y+5,20+68*d+zoom*36,null,'#fff7cd',2,3+d*15)
  }
  c.globalAlpha=a;
- if(v>0)invitation(c,x,y,22+25*v+64*zoom,.26*sin(t*4));
+
  const tide=427+9*sin(t*5);
  for(let i=0;i<3;i++){
   at(c,-86+i*172+12*sin(t*3),tide,1,()=>{
@@ -295,110 +317,102 @@ function voyage(c,t){
    draw(c,'M116 -37Q122 -64 145 -48M29 22Q76 15 94 -16',null,'#feffdd',4)
   })
  }
- const pawIn=ease(t,2.61,3.58);
- sleeve(c,99,392-147*pawIn,382-77*pawIn,49,443,417);
- paw(c,99,392-147*pawIn,382-77*pawIn,49,1,.1);
  c.restore()
 }
-function lastStitch(c,t){
- const drop=ease(t,3.62,5.9),wiggle=sin(4*t),wait=ease(t,5.82,6.4);
- const sx=231-51*drop,sy=297+73*drop-28*sin(PI*drop);
- const y=264-31*wait+7*wiggle;
- cat(c,99,169,y,114,t,{small:true,look:.9-.9*drop,lookY:.82-wait,brow:.76*(1-wait),face:wait>.45?'twinkle':'open',tilt:.14-.27*drop});
- border(c,341,t);
- cord(c,'M-10 429Q76 396 '+sx+' '+sy+'Q294 392 379 326',6);
- const pull=bump(t,4.65,5.92);
- paw(c,99,93-22*pull,361+30*pull,27,-1,.14);
- paw(c,99,sx+35+35*wait,sy-12-16*pull,30,1,.09);
- invitation(c,sx,sy,58-32*drop,.25*wiggle*(1-drop),0);
- flash(c,sx,sy,(t-5.61)*1.21)
-}
-function pillow(c,t){
- const tap=bump(t,15.87,16.28)+bump(t,16.35,16.76),push=ease(t,13.4,14.56);
- border(c,88,t);
- at(c,180,296+tap*8,1+.07*push,()=>{
-  c.scale(1,1-.12*tap);cushion(c,0,0,302,-.04);
-  for(let j=0;j<9;j++){
-   let v=ease(t,13.41+.163*j,13.68+.163*j);
-   if(!v)break;
-   paw(c,(j*11+2)%99,-105+j*27,32-6*sin(j*.6),8*v,j%2?1:-1,.32)
-  }
-  cord(c,'M-134 14q-18 35 6 44q34 9 40 -3',6);knots(c,-121,58,1.12)
- });
- star(c,62,185+5*sin(t*2),24,.42);glow(c,62,181,58,'#ffdc67',.38);
- const a=ease(t,14.54,15.4),b=ease(t,16.7,17.2);
- sleeve(c,0,13+78*a-95*b,542-198*a+161*b+18*tap,44,-60,565);
- sleeve(c,99,357-92*a+106*b,551-213*a+175*b+18*tap,44,425,561);
- paw(c,0,13+78*a-95*b,542-198*a+161*b+18*tap,44,-1,.17);
- paw(c,99,357-92*a+106*b,551-213*a+175*b+18*tap,44,1,.16);
- if(tap)glow(c,181,292,88,'#ff835b',tap*.38);
- flash(c,179,295,(t-16.26)*1.17);
- bird(c,284,128+10*sin(t*4)-176*b,42,t,.08*sin(t*3))
-}
+// The star stays in the same coordinates as the sea recedes. The camera
+// then moves away from the last stitch, revealing the rest of the guests.
 function finale(c,t){
  if(cached<97)gather(Math.min(97,Math.ceil(t*18)+1));
- if(t<3.6){voyage(c,t);return}
- if(t<6.65){lastStitch(c,t);return}
- if(t>=13.36&&t<17.2){pillow(c,t);return}
- const s=t<13.36?t-3.05:t-5.6;
- panorama(c,s)
-}
-
-function panorama(c,t){
- const fold=ease(t,8,10.09),near=ease(t,11.6,14.72),tuck=ease(t,12.45,15.64);
-
- {
-  c.save();c.globalAlpha*=1-near*.44;
-  for(let k=0;k<rows.length;k++){
-   const wave=bump(t,5.9+k*.24,7.1+k*.24);
-   c.drawImage(rows[k],-40-5*wave,199+21*k+17*near-11*wave,440,49)
+ const surf=1-ease(t,2.91,3.98);
+ if(surf<1)panorama(c,t);
+ if(surf>0){
+  c.save();c.globalAlpha*=surf;voyage(c,t);c.restore()
+ }
+ if(t>=.5&&t<6.8){
+  const v=ease(t,.75,3.44),zoom=ease(t,2.36,3.6),drop=ease(t,3.62,5.83);
+  const x=103+140*v-63*zoom+59*sin(PI*drop);
+  const y=256+87*v-46*zoom+6*sin(t*5)*(1-drop)+73*drop-12*sin(PI*drop);
+  const size=22+25*v+64*zoom-88*Math.sqrt(drop);
+  if(drop){
+   c.save();c.globalAlpha*=drop;
+   cord(c,'M-8 390 Q93 409 '+x+' '+y+' Q285 372 371 340',5);
+   c.restore()
   }
-  c.restore()
+  c.save();c.globalAlpha*=ease(t,.5,.95)*(1-ease(t,6.18,6.8));
+  invitation(c,x,y,size,.26*sin(t*4)*(1-drop));c.restore();
+  flash(c,180,370,(t-5.65)*1.31);
  }
- const bob=bump(t,4.35,4.85)+bump(t,4.9,5.4)+bump(t,5.45,5.95);
- const slide=ease(t,5.55,6.86);
- const x=188+near*80,y=333-22*near;
- const tilt=.095*sin(3.4*t);
- {
-  cat(c,1,281+32*slide+135*near,357+5*bob,65,t,{small:true,look:-.8,face:t>6.24?'purr':'smile',tilt:-.13,pawL:bob});
-  cat(c,0,102-46*slide+28*near,342-24*near-11*bump(t,5.5,6.5),71+47*near,t,
-   {look:.8-.8*near,tilt:.11+.12*near,small:t>11.7,face:t>14.2?'purr':t>8?'gentle':'smile',pawR:1-slide})
- }
- cat(c,99,x,y,71+18*near,t,{small:t>11.7,tilt:tilt*.6+.07*near,lookY:.8-.65*near,look:-.24,
-  face:t>15?'sleep':t>12?'smile':t>6?'gentle':t>2.68?'twinkle':'open'});
- const edge=390-94*fold+85*tuck;
- border(c,edge+39*sin(fold*PI),t);
- if(t<8){
-  paw(c,1,250+42*slide,386+8*bob,16,-1,0);paw(c,1,292+42*slide,384+6*bob,16);
- }
- const v=ease(t,7.52,10.92);
- if(t>7.5&&v<1)bird(c,-42+447*v,391-121*sin(v*PI)-76*v,36,t,-.29+.3*v);
- if(fold>0){
-  c.save();c.globalAlpha*=fold;
-  const py=edge+67+near*76;
-  cushion(c,170,py,231,-.04);
-  for(let j=0;j<9;j++)paw(c,(j*11+2)%99,82+j*22,py+24+5*sin(j*.5),6,j%2?1:-1,1);
-  cord(c,'M42 '+(py+1)+'q-17 32 4 39q24 9 43 -5',3.8);knots(c,49,py+40,.84);
-  c.restore()
- }
- if(t>11.66){
-  const f=ease(t,11.7,12.8);
-  paw(c,99,x-23,edge-8,18*f,-1,.12);
-  paw(c,99,x+38,edge-3,18*f,1,.1);
-  paw(c,0,55,edge-17,23*f,1,.05);
-  glow(c,167,356,76,'#ffc878',near*.12)
- }
+}
+function panorama(c,t){
+ const room=ease(t,5.95,7.78),give=ease(t,8.18,10.57),tuck=ease(t,16.64,18.92);
+ const fly=ease(t,10.43,14.18),fold=ease(t,11.1,13.53);
+ const tap1=bump(t,15.71,16.21),tap2=bump(t,16.17,16.73),tap=tap1+tap2;
+ const lean=ease(t,14.44,15.84)-ease(t,16.43,17.9);
+ const last=ease(t,3.44,5.92),glance=ease(t,5.81,6.32);
+ const edge=341+43*room-86*fold+71*tuck;
+ const camera=1+.32*(ease(t,12.58,15.04)-ease(t,16.42,19.33));
+ at(c,180,310,camera,()=>{
+  c.translate(-180,-310-21*(camera-1));
+  if(room){
+   c.save();c.globalAlpha*=room;
+   for(let k=0;k<rows.length;k++){
+    const wave=bump(t,8.23+k*.29,9.44+k*.29);
+    c.drawImage(rows[k],-40+wave*6,190+19*k+88*(1-room)-12*wave+9*tuck,440,49)
+   }
+   c.restore();
+   // Three little shuffles ripple through the nearest row.
+   const hop=bump(t,7.22,7.75)+bump(t,7.8,8.33)+bump(t,8.33,8.86);
+   cat(c,1,458-174*room+44*give+92*fold,342-17*hop,61,t,{look:-.76,face:give>.5?'purr':'smile',tilt:-.14-.11*hop});
+   const lx=-90+155*room+22*give+11*fold-15*tuck+12*lean;
+   const ly=329-85*fold+47*tuck+8*lean+12*tap1-15*bump(t,8.1,9.2);
+   cat(c,0,lx,ly,67+14*fold+7*tuck,t,{yaw:.57*(1-tuck),look:.8*(1-tuck),lookY:.95*fold-.8*tuck,
+    tilt:.11+lean*.19-.17*tuck,earR:.26*tap1+.1*sin(t*3),scaleY:1-.09*tap1,
+    face:tap1>.44||t>19?'purr':t>16.69?'twinkle':t>11?'gentle':'smile'})
+  }
+  const x=176+8*sin(t*2)*(1-room)+5*room+65*give+24*tuck-11*lean;
+  const y=226+40*last-27*glance+76*room-71*fold+47*tuck+8*lean+12*tap2+4*sin(t*3);
+  cat(c,99,x,y,107-40*room+15*fold+4*tuck,t,{
+   look:sin(last*PI)-.6*give*(1-tuck),lookY:.82-.92*glance+.94*fold-.79*tuck,
+   yaw:.58*sin(last*PI)-.48*give*(1-tuck),scaleY:1-.095*tap2,brow:.6*(1-glance),
+   tilt:.08*cos(3*t)-.23*lean,earL:.19*tap2+.08*sin(t*4),
+   face:t>19.33?'sleep':tap2>.44||t>17.8?'smile':t>10.3?'gentle':t>5.85?'twinkle':'open'});
+  border(c,edge+18*sin(fold*PI),t);
+  // The bird pulls on the two knots from the opening scene, uncovering
+  // one more pillow. Make the embroidery appear stitch by stitch.
+  const py=edge+67+10*tap,px=180;
+  if(fold>0){
+   const size=246+21*lean;
+   at(c,px,py+118*(1-fold),1,()=>{
+    c.scale(1,1-.12*tap);
+    cushion(c,0,0,size,-.024);
+    for(let j=0;j<9;j++){
+     const v=ease(t,13.17+j*.155,13.48+j*.155);
+     if(!v)break;
+     if(j%2)heart(c,-91+22.8*j,28-5*sin(j*.69),6*v,'#f97471','#a54853');
+     else star(c,-91+22.8*j,28-5*sin(j*.69),7*v,.025*j)
+    }
+    cord(c,'M-109 11q-18 33 6 39q16 6 37 -4',4.4);knots(c,-103,48,.92)
+   },.36*(1-fold));
+   glow(c,180,py,79,'#ff855d',.46*tap);
+   flash(c,180,py,(t-16.23)*1.07)
+  }
+  if(fly>0&&fly<1){
+   const bx=-48+473*fly,by=380-216*sin(PI*fly)-83*fly+7*sin(6*t);
+   const tug=ease(t,10.8,11.32)*(1-ease(t,12.47,13.23));
+   c.save();c.globalAlpha*=tug;cord(c,'M'+(Math.max(14,bx+26))+' '+(edge+36)+'Q'+(bx+46)+' '+(by+119)+' '+(bx+33)+' '+(by-4),4.6);c.restore();
+   bird(c,bx,by,33,t,-.36+.45*fly);
+  }
+ })
 }
 function cover(c,t){
  const y=311+sin(t*2)*2;
  table(c,409);
  glow(c,176,308,138,'#ffc877',.66);
- cat(c,0,177,y,92,t,{small:true,look:.38*sin(t*1.6),face:sin(t*1.79)>.91?'smile':'twinkle',pawR:.75+.21*sin(4*t)});
  cushion(c,181,392,215,-.04);
- paw(c,0,139,363,18);
+ cat(c,0,177,y,92,t,{look:.38*sin(t*1.6),face:sin(t*1.79)>.91?'smile':'twinkle',earR:.12+.21*sin(4*t)});
  cord(c,'M-16 409Q30 393 87 407C162 442 257 383 312 425C340 456 326 467 291 458',4);
  knots(c,63,403,.98);
- star(c,93,283+5*sin(2.3*t),27,-.29+sin(2.3*t)*.1);
+ star(c,80,283+5*sin(2.3*t),27,-.29+sin(2.3*t)*.1);
  bird(c,275,233+sin(t*2.7)*8,32,t,-.09);
  Art.yarn(c,297,408,37,.2*sin(t));
 }

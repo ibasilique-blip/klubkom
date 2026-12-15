@@ -35,7 +35,8 @@ function rows(rs){
 // Narrow numeric schemas keep arbitrary strings, object keys and unbounded
 // drawing loops out of game state, including a snapshot nested inside undo.
 function validate(data,engine){
- shape(data,'album medals stars snow mix active where parked trials favorite homeRun guest quietPrefs book journeys cinema','freeHarbour sound');
+ shape(data,'album medals stars snow mix active where parked trials favorite homeRun guest quietPrefs book journeys cinema guided','freeHarbour sound started');
+ optional(data.guided,n=>integer(n,0,2147483647));
  optional(data.cinema,n=>integer(n,0,16383));
  const turns=n=>integer(n,0,128),stage=n=>integer(n,0,99);
  function snapshot(s,book=0,undo=false){

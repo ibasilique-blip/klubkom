@@ -1,0 +1,39 @@
+/* A single stitched tag occupies the wordmark's place during a lesson.
+   The entire basket and the dock remain playable. */
+#stage header{position:relative}
+#skipGuide{
+ position:absolute;left:50%;top:50%;translate:-50% -50%;
+ display:grid;justify-items:center;align-content:center;gap:.1em;
+ width:min(12.6em,53%);height:3.08em;min-height:40px;
+ color:#ffefce;line-height:1.06;
+ border:1.5px solid #ffe6a8;border-radius:1em 1.2em 1em 1.14em;
+ background:linear-gradient(170deg,#225761,#0f3448);
+ outline:1px dashed #ffd18396;outline-offset:-5px;
+ box-shadow:0 2px 0 #70443e,0 4px 8px #101c2844;
+ text-shadow:0 1px 1px #061c27
+}
+#skipGuide span{font-size:.99em;letter-spacing:-.01em}
+#skipGuide small{color:#ffcf78;font-size:max(11px,.78em);letter-spacing:.015em}
+#skipGuide:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.hasUndo #skipGuide{left:56%;width:min(11.1em,46%)}
+.guideTarget:after{
+ content:'';position:absolute;inset:7% -3%;
+ border-radius:44% 46% 43% 47%;
+ border:2px dashed #ffdf89;box-shadow:0 0 0 2px #16263e91,0 0 13px #ffc970a6;
+ pointer-events:none
+}
+#rewind.guideTarget{position:relative}
+#rewind.guideTarget:after{inset:-.12em -.32em;border-radius:.86em}
+@media(prefers-reduced-motion:no-preference){
+ .guideTarget:after{animation:guideBeat 1.55s ease-in-out infinite alternate}
+ @keyframes guideBeat{from{opacity:.71;scale:.98}to{opacity:1;scale:1.035}}
+}
+@media(max-height:550px){
+ #stage header:has(#skipGuide:not([hidden])){min-width:min(94vw,300px)}
+ #skipGuide,.hasUndo #skipGuide{
+  font-size:12px;height:clamp(26px,7dvh,36px);min-height:0;outline-offset:-3px;gap:0
+ }
+}
+@media(max-height:410px){
+ #skipGuide span{display:none}
+}

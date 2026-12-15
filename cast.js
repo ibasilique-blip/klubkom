@@ -6,10 +6,10 @@ const {draw,circ,line,glint,grad,weave}=Art;
 const {sin,cos,PI,max,min,abs}=Math;
 const unit=x=>min(1,max(0,x)), signed=x=>min(1,max(-1,x));
 const smooth=x=>(x=unit(x),x*x*(3-2*x));
-const mix=(x,y,f)=>x+(y-x)*f;
+
 const ink='#392336',milk='#fffbe8',actors=new Map();
 function dispose(a){
- for(const layer of [a.bodyPart,a.ear,a.tail,a.chest])if(layer)layer.width=0
+ for(const layer of [a.bodyPart,a.ear,a.tail])if(layer)layer.width=0
 }
 function clear(){actors.forEach(dispose);actors.clear()}
 function parts(id){
@@ -21,70 +21,6 @@ function parts(id){
 }
 function stroke(c,path,color,width){
  c.lineWidth=width;c.strokeStyle=color;c.stroke(path)
-}
-let knit;
-function wool(c,a,p){
- if(!knit){
-  knit=c.createPattern(a.fiber,'repeat');
-  knit.setTransform?.({a:.52,b:0,c:0,d:.52,e:0,f:0})
- }
- c.save();c.globalAlpha*=.52;stroke(c,p,knit,13);c.restore()
-}
-function fluff(c,a){
- const [edge,hi,base,shade,patch]=a.wool;
- const chest='M-18 27Q-31 41 -31 63C-34 86 -15 85 0 85C21 85 34 83 31 63Q30 43 19 27Z';
- const bib='M-12 39C-14 53 -23 60 -19 73C-15 84 14 86 19 72Q23 60 12 39Z';
- return a.stamp(92,76,g=>{
-  g.translate(0,-57);
-  for(const d of [-1,1]){
-   g.save();g.scale(d,1);
-   const thigh='M21 55C40 48 42 77 30 80Q20 82 15 78Z';
-   draw(g,thigh,grad(g,55,80,base,base,shade),edge,1.8);
-   draw(g,'M34 58Q24 63 36 62M36 65Q24 70 37 69',patch);
-   g.restore()
-  }
-  draw(g,chest,grad(g,30,84,shade,base,base,shade),edge,2);
-  draw(g,bib,grad(g,41,83,shade,hi,hi));
-  g.save();g.globalCompositeOperation='source-atop';
-  weave(g,-40,22,80,65,.47);
-  g.fillStyle=grad(g,31,59,'#4f253d80','#4f253d56','#4f253d00');g.fillRect(-40,22,80,38);
-  g.restore();
-  g.setLineDash([1.4,2.7]);draw(g,'M-14 52Q-30 79 1 80Q27 80 15 52',null,edge+'70',.94)
- },2.85)
-}
-// A single stroked curve gives a tail with a soft hooked tip. Its root
-// follows the hips and the tip trails the body by a fraction of a beat.
-function tail(c,a,body,side,swing,q){
- const [edge,hi,base,,patch]=a.wool;
- c.save();
- c.scale(side,1);
- c.translate(20,35+36*body);
- c.rotate(-.16+.17*sin(q)-.53*swing);
- const path=new Path2D(),len=7*body,ty=-33+3*sin(q),tx=22+len+5*sin(q-.7);
- path.moveTo(0,0);path.bezierCurveTo(27,4,39+len,-9,tx+11,ty+8);
- path.quadraticCurveTo(tx+7,ty-3,tx,ty);
- stroke(c,path,edge,17);stroke(c,path,base,13);
- c.save();c.lineCap='butt';c.globalAlpha*=.8;c.setLineDash([6,9]);stroke(c,path,patch,12.9);c.restore();
- const tip=new Path2D();tip.moveTo(tx,ty);tip.quadraticCurveTo(tx+3,ty-1,tx+8,ty+3.85);
- stroke(c,tip,hi,12.8);wool(c,a,path);
- c.translate(-1.9,-3.2);stroke(c,path,'#fff6d66b',2.1);
- c.restore()
-}
-function arm(c,a,d,x,y,lift,reach,body,step,front){
- const [edge,hi,base,shade]=a.wool;
- const turn=max((reach-.035)*4.35,(lift-.57)*3.125);
- c.save();c.scale(d,1);
- if(!front){
-  c.save();c.globalAlpha*=smooth((body-.05)*2.4);
-  const shoulder=30+8*body,elbow=16+lift*15+reach*8;
-  const p=new Path2D();p.moveTo(16,shoulder);
-  p.quadraticCurveTo(elbow,shoulder+27*body,x,y);
-  stroke(c,p,edge,17.3);
-  stroke(c,p,grad(c,shoulder-3,shoulder+40,shade,base,base,hi),13.8);wool(c,a,p);
-  c.restore();c.restore();return
- }
- c.translate(x,y);c.rotate(-.28+.5*lift+.63*reach+.19*body+.19*step);
- a.mitten(c,turn,10.5);c.restore()
 }
 function cheeks(c,d,yaw,glee,q){
  c.save();
@@ -207,7 +143,7 @@ function head(c,a,q,tw,p,yaw,look,up,shut,f){
 function cat(c,id,x,y,r,t,o={}){
  if(!(r>0))return;
  // The 100-cat crowd in the last shot is cached at thumbnail size.
- if(r<18&&o.small&&!o.body){Art.cat(c,0,x,y,r,{id,...o});return}
+ if(r<18&&o.small){Art.cat(c,0,x,y,r,{id,...o,small:true});return}
  const p=o.pose||o,a=parts(id);
  const q=t*2.72+id*2.39,b=sin(q),tw=sin(t*5.6+id*7);
  const clock=(t+17+id*3.57)%(3.12+id%4*.78);
@@ -215,44 +151,19 @@ function cat(c,id,x,y,r,t,o={}){
  const shut=o.blink==null?blink:unit(+o.blink);
  const state=o.sleep?'sleep':o.elated?'smile':p.face||'open';
  const f=state==='open'?a.idle:state==='wow'?'ooh':state;
- const body=unit(p.body||0),yaw=signed(p.yaw||0);
+ const yaw=signed(p.yaw||0);
  const look=signed(p.look??(.25*sin(q*.57))),up=signed(p.lookY||0);
- const walking=Number.isFinite(p.walk),phase=walking?p.walk*PI*4:0;
- const step=walking?sin(phase):0,sway=walking?cos(phase):0;
+ // Keep the gameplay silhouette at every camera distance. Squash
+ // on contact, let the ears follow through, and look before turning.
+ const running=Number.isFinite(p.walk),phase=running?p.walk*PI*4:0;
+ const step=running?sin(phase):0,upbeat=step*step;
  const tilt=p.tilt??(.025*sin(q*.7));
- c.save();c.translate(x+(p.dx||0)*r,y+(p.dy||0)*r);c.rotate(o.angle||0);
- c.scale(r/50*(o.sx||p.scaleX||1),r/50*(o.sy||p.scaleY||1));
- const bob=-b*.59-abs(step)*3*body;
- if(!o.small&&!o.sleep){
-  tail(c,a,body,p.tailSide===-1?-1:1,p.tail??(.23*tw+.11*sin(q+2)),q)
- }
- if(body){
-  if(!a.chest)a.chest=fluff(c,a);
-  c.save();c.scale(.81+.19*body,.5+.5*body);
-  c.drawImage(a.chest,-46,19+bob*.5,92,76);
-  for(const d of [-1,1]){
-   c.save();c.translate(d*27-sway*4*d,81-max(0,-step*d)*5);
-   c.rotate(d*-.39);c.scale(1.13,1);
-   a.mitten(c,0,10.5);c.restore()
-  }
-  c.restore()
- }
- for(const front of [false,true]){
-  if(front){
-   c.save();c.translate(1.3*sway*body,bob);c.rotate(tilt+.048*sway*body);
-   c.scale(1-b*.012+.015*shut,1+b*.015-.019*shut);
-   head(c,a,q,tw,p,yaw,look,up,shut,f);
-   c.restore();
-  }else if(!body)continue;
-  if(o.small&&!body)continue;
-  for(const d of [-1,1]){
-   if(front&&(d<0?p.hidePawL:p.hidePawR))continue;
-   const lift=unit((d<0?p.pawL:p.pawR)||0),reach=unit((d<0?p.reachL:p.reachR)||0);
-   const x=mix(17+lift*5+17*reach,11+lift*25+reach*18+sway*3.6,body);
-   const y=mix(31-13*lift-13*reach,83-55*lift-13*reach-max(0,step*d)*11,body);
-   c.save();c.rotate(tilt*(1-body));arm(c,a,d,x,y,lift,reach,body,step*d,front);c.restore()
-  }
- }
+ c.save();c.translate(x+(p.dx||0)*r,y+((p.dy||0)-upbeat*.114)*r);
+ c.rotate((o.angle||0)+tilt+.057*step);
+ const stretch=.013*b-.017*shut+.04*upbeat;
+ c.scale(r/50*(o.sx||p.scaleX||1)*(1-stretch),r/50*(o.sy||p.scaleY||1)*(1+stretch));
+ c.translate(0,-b*.59);
+ head(c,a,q,tw,p,yaw,look,up,shut,f);
  c.restore()
 }
 return {cat,clear}

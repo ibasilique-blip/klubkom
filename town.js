@@ -486,24 +486,24 @@ function fog(opt,margin){
  const pending=hidden.map((locked,p)=>locked||waiting[p]);
  if(album)lifted.set(album,pending);
  const layers=[];
- const spread=236;
+ const spread=Math.max(236,margin),extra=Math.ceil((spread-236)/193);
  for(let page=3;page>0;page--){
   if(!pending[page])continue;
   let seed=14437+page*487;
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const start=adj(page),banks=[];
-  const add=(x,y,s,opacity,ratio)=>{
+  const add=(x,y,s,ratio)=>{
    const key=rnd()*6.28,id=Math.floor(rnd()*6),w=s*ratio*100;
    if(x-w>W+min(margin,spread)+10||x+w<-min(margin,spread)-10)return;
-   banks.push({x,y:y+start,s,w,opacity,key,id})
+   banks.push({x,y:y+start,s,w,key,id})
   };
   for(let row=0;row<Math.ceil(spans[page]/94);row++){
    const y=59+row*94;
-   for(let j=-2;j<=3;j++){
+   for(let j=-2-extra;j<=3+extra;j++){
     const x=90+193*j-89*(row%2)+rnd()*54-27;
     const s=1.06+rnd()*.61;
-    add(x,y+(rnd()-.5)*42,s,.92+rnd()*.08,.89+rnd()*.4);
-    if(rnd()>.32)add(x-83+rnd()*152,y+31+rnd()*19,.31+rnd()*.55,.96,1+rnd()*.4);
+    add(x,y+(rnd()-.5)*35,s,1.04+rnd()*.4);
+    if(rnd()>.32)add(x-83+rnd()*152,y+31+rnd()*19,.41+rnd()*.55,1+rnd()*.4);
    }
   }
   layers.push({start,page,banks})
@@ -519,17 +519,15 @@ function fog(opt,margin){
    }
    const u=progress[page],wash=skies[page];
    c.save();c.globalAlpha=1-u;
-   c.save();c.translate(W/2,start+spans[page]*.5);c.scale(1,(spans[page]+86)/848);
-   const g=c.createRadialGradient(0,0,0,0,0,W/2+spread);
-   g.addColorStop(0,wash+'67');g.addColorStop(.8,wash+'88');
-   g.addColorStop(.92,wash+'b1');g.addColorStop(1,wash+'00');
-   c.fillStyle=g;c.fillRect(-W/2-spread,-424,W+2*spread,848);
-   c.restore();
+   // Opaque backing under the moving tufts hides every roof, even
+   // while the cloud sheet is decoding or the player scrolls quickly.
+   const half=W/2+spread;
+   c.fillStyle=wash;c.fillRect(W/2-half,start,2*half,spans[page]);
    const loaded=wispsReady();
-   for(const {x,y,s,w,id,key,opacity:a} of banks){
+   for(const {x,y,s,w,id,key} of banks){
     if(end<y-62*s||top>y+58*s)continue;
     const dx=sin(t*.17+key)*8+u*(x<188?-1:1)*(90+78*s),dy=cos(t*.35+key)*2.2;
-    c.globalAlpha=a*(1-u)*.73;
+    c.globalAlpha=1-u;
     if(loaded)c.drawImage(mist,id*250,(page-1)*130,250,130,x+dx-w,y+dy-s*55.5,2*w,104*s);
     else{
      // Keep the map legible while the cloud atlas decodes or on a failed download.

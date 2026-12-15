@@ -59,3 +59,30 @@
  #paper #areaTag #mapPlace{font-size:12.5px}
 }
 
+/* A cloth tag points to the first playable action and reserves water
+   below the bakery. It travels out of sight with the start controls. */
+#paper #welcome{
+ position:absolute;bottom:calc(100% + 16px);left:50%;transform:translateX(-50%);
+ width:max-content;max-width:calc(100% - 6px);padding:9px 15px 10px;
+ text-align:center;background:linear-gradient(#fffae5,#ffe2ac);
+ border:2px solid #fff4cc;border-radius:18px 21px 17px 19px;
+ outline:1.4px dashed #b46d5488;outline-offset:-5px;
+ color:#583139;box-shadow:0 2px 0 #ac623b,0 4px 0 #492836,0 9px 15px #1c234c44;
+ font-size:clamp(12px,3.42vw,14px);line-height:1.25;pointer-events:none
+}
+#welcome strong{display:block;font-size:1.24em;letter-spacing:-.25px}
+#welcome:after{
+ content:"";position:absolute;bottom:-9px;left:50%;width:14px;height:14px;
+ background:#ffe4af;transform:translateX(-50%) rotate(45deg);
+ border-radius:0 0 5px 0;box-shadow:2px 2px 0 #a45a3e,3px 3px 0 #492836
+}
+#paper:has(#areas:not([hidden])) #welcome{visibility:hidden}
+@media(max-height:539px){
+ #paper #welcome{padding:7px 13px;font-size:12px;bottom:calc(100% + 10px)}
+ #welcome strong{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ #welcome{animation:tagIn .45s ease-out}
+ #welcome:not([hidden])~#mapGo{animation:firstPlay 2.5s .6s ease-in-out 3}
+ @keyframes firstPlay{0%,34%,100%{transform:none}15%{transform:translateY(-2px) scale(1.032)}}
+}

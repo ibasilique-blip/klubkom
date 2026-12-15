@@ -58,11 +58,14 @@ function bird(c,x,y,r,t,angle=0){
  c.setLineDash([2,3]);draw(c,'M-28 6Q-17 16 -3 8',null,cream,1.3);
  glint(c,-15,-2,5,cream);c.restore();c.restore()
 }
-function basket(c,x,y,w){
+function basket(c,x,y,w,layer){
  c.save();c.translate(x,y);c.scale(w/150,w/150);c.lineJoin=c.lineCap='round';
+ if(layer!=='front'){
  circ(c,0,35,60,'#351d495c',null,0,9);
  draw(c,'M-51 -10C-55 -45 57 -45 52 -10',null,'#763546',9);
  draw(c,'M-51 -10C-55 -45 57 -45 52 -10',null,'#ffbf74',5);
+ }
+ if(layer==='back'){c.restore();return}
  const p='M-69 -15Q-72 28 -57 34Q0 45 57 34Q71 31 69 -15Z';
  draw(c,p,grad(c,-13,38,'#c9644b','#ffbd71','#d67051','#99374d'),'#713447',3);
  c.save();c.clip(new Path2D(p));
