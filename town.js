@@ -53,6 +53,83 @@ function afterLoad(fn){
  if(!ready()&&atlas?.addEventListener)atlas.addEventListener('load',fn,{once:true});
  return ()=>atlas?.removeEventListener?.('load',fn)
 }
+// As the road climbs, jade and lemon give way to copper and indigo.
+// Blend the colours at the bridges. Shade only the scenery, so the
+// residents, signs, fog and animated lights keep their original colours.
+const light=[
+ ['#16405faa','#ffbc73'],['#19365aaa','#ffb06f'],
+ ['#672167b6','#ff8441'],['#231d56d2','#ff9a67']
+];
+function daylight(c,x,y,w,h){
+ c.save();
+ c.globalCompositeOperation='overlay';
+ const wash=c.createLinearGradient(0,0,0,LENGTH*4);
+ for(let p=3;p>=0;p--){
+  const a=(3-p)*.25;
+  wash.addColorStop(a+.034,light[p][0]);wash.addColorStop(a+.216,light[p][0])
+ }
+ c.fillStyle=wash;c.fillRect(x,y,w,h);
+ c.globalCompositeOperation='multiply';
+ const bank=c.createLinearGradient(-300,0,680,0);
+ bank.addColorStop(0,'#12317cb8');bank.addColorStop(.29,'#18327b2e');bank.addColorStop(.51,'#2e285b0b');
+ bank.addColorStop(.73,'#0a2d7b4b');bank.addColorStop(1,'#15256dbb');
+ c.fillStyle=bank;c.fillRect(x,y,w,h);
+ function pool(cx,cy,rx,ry,rotation,a,b){
+  c.save();c.translate(cx,cy);c.rotate(rotation);c.scale(rx,ry);
+  const g=c.createRadialGradient(0,0,0,0,0,1);
+  g.addColorStop(0,a);g.addColorStop(.56,b);g.addColorStop(1,b.slice(0,7)+'00');
+  c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
+ }
+ for(const n of nodes){
+  if(n.y+116<y||n.y-191>y+h)continue;
+  const sun=light[n.page][1];
+  c.globalCompositeOperation='overlay';
+  pool(n.x-22,n.y-39,203,132,.43,sun+'8d',sun+'42');
+  c.globalCompositeOperation='screen';
+  pool(n.x-31,n.y-76,102,61,.41,sun+'30',sun+'12');
+  pool(n.x,n.y-26,49,29,.03,'#ffc86954','#ff8d431a');
+  pool(n.x-10,n.y-66,211,43,.54,'#fff09726','#f0e99a10')
+ }
+ c.restore()
+}
+// Keep a rolling set of strips just tall enough for the visible area.
+// A stationary camera only copies pixels, never reruns the blend passes.
+function scenery(width,height,margin,density){
+ const size=156,slots=Math.ceil(height/size)+1,tiles=[];
+ let cache=!!document.createElement;
+ function paint(c,top){
+  if(!ready()||!cache){seascape(c,margin,width,top,height);return}
+  c.save();c.setTransform(1,0,0,1,0,0);
+  for(let i=Math.floor(top/size);i*size<top+height;i++){
+   const y=i*size,k=(i+slots)%slots;
+   if(!tiles[k]){
+    const el=document.createElement('canvas');
+    el.width=width*density;el.height=size*density;
+    const ctx=el.getContext('2d',{alpha:false});
+    // Under canvas memory pressure keep the original map interactive.
+    if(!ctx){dispose();c.restore();seascape(c,margin,width,top,height);return}
+    tiles[k]={el,ctx}
+   }
+   const tile=tiles[k];
+   if(tile.y!==y){
+    const ctx=tile.ctx;
+    ctx.setTransform(density,0,0,density,margin*density,-y*density);
+    seascape(ctx,margin,width,y,size);
+    daylight(ctx,-margin,y,width,size);
+    tile.y=y
+   }
+   c.drawImage(tile.el,0,(y-top)*density)
+  }
+  c.restore()
+ }
+ function dispose(){
+  cache=false;
+  for(const t of tiles)if(t)t.el.width=t.el.height=1;
+  tiles.length=0
+ }
+ return {paint,dispose}
+}
+
 function paintView(c,id,banner){
  const n=nodes[id],width=banner?376:336,height=banner?106:157;
  const scale=banner?.88:1.04,left=n.x-n.side*8-(banner?78:74)/scale,top=n.y-(banner?99:132)/scale;
@@ -60,7 +137,8 @@ function paintView(c,id,banner){
  c.beginPath();c.rect(0,0,width,height);c.clip();
  if(ready()){
   c.scale(scale,scale);c.translate(-left,-top);
-  c.drawImage(atlas,-322,-146,1020,2640)
+  c.drawImage(atlas,-322,-146,1020,2640);
+  daylight(c,left,top,width/scale,height/scale)
  }
  c.restore();
  const g=c.createLinearGradient(5,0,width,0);
@@ -90,6 +168,7 @@ function seascape(c,margin,width,top,height){
  const edge=min(margin,322),y=max(-146,top),end=min(2494,top+height);
  if(margin>322||top<y||end<top+height){
   c.fillStyle='#479ea9';c.fillRect(-margin,top,width,height);
+  if(end<=y)return;
   // Continue from a strip of open sea on wide desktop displays.
   for(let i=322;i<margin;i+=28){
    c.drawImage(atlas,0,(y+146)*2,56,(end-y)*2,-i-28,y,28,end-y);
@@ -441,6 +520,7 @@ function mount(el,opt){
  let view=settle(Number.isFinite(opt.view)?opt.view:homeView(opt.page||0));
  let current=opt.page,aim=null,glide=0,action=null,cursor=null;
  let t=0,last=0,frame=0,ended=false,dirty=true,announced=null;
+ const land=scenery(width,H,margin,density);
  const crowd=Residents.create(opt,nodes);
  const skyLife=air(width,margin,H,reduced);
  let opacity=opt.observing?0:1,showSigns=opacity;
@@ -493,7 +573,7 @@ function mount(el,opt){
  function paint(){
   const top=settle(view);
   ctx.setTransform(density,0,0,density,margin*density,-top*density);
-  seascape(ctx,margin,width,top,H);
+  land.paint(ctx,top);
   tide(ctx,top,H,width,margin,t);
   for(const n of nodes){
    if(n.y<top-40||n.y>top+H+(n.id===2?192:158))continue;
@@ -641,7 +721,7 @@ function mount(el,opt){
  paint();dirty=false;
  if(!reduced)request();
  cleanup=()=>{
-  ended=true;
+  ended=true;land.dispose();
   unlisten();mist?.removeEventListener?.('load',refont)
   cancelAnimationFrame(frame);
   document.removeEventListener('visibilitychange',visibility);

@@ -35,7 +35,8 @@ function rows(rs){
 // Narrow numeric schemas keep arbitrary strings, object keys and unbounded
 // drawing loops out of game state, including a snapshot nested inside undo.
 function validate(data,engine){
- shape(data,'album medals stars snow mix active where parked trials favorite homeRun guest quietPrefs book journeys','freeHarbour sound');
+ shape(data,'album medals stars snow mix active where parked trials favorite homeRun guest quietPrefs book journeys cinema','freeHarbour sound');
+ optional(data.cinema,n=>integer(n,0,16383));
  const turns=n=>integer(n,0,128),stage=n=>integer(n,0,99);
  function snapshot(s,book=0,undo=false){
   if(s==null)return;
@@ -143,9 +144,9 @@ function create(storage,engine){
   try{return validate(JSON.parse(raw),rules())}
   catch{warning=corrupt;return null}
  }
- function commit(key,value,replacing){
+ function commit(key,value,replacing,reset=false){
   // A reloading app still gets pagehide and visibilitychange. Do not let
-  // those autosaves overwrite the confirmed import with the old board.
+  // those autosaves overwrite a confirmed import or reset with the old board.
   if(loading)return true;
   if(!replacing&&warning===corrupt)return false;
   try{
@@ -153,10 +154,24 @@ function create(storage,engine){
    if(raw!==undefined&&raw!==current){warning=changed;return false}
    if(raw===undefined&&current!==null){warning=changed;return false}
    const next=JSON.stringify(value);
-   if(replacing&&current!==null)local.setItem(key+'.before',current);
+   if(replacing&&!reset&&current!==null)local.setItem(key+'.before',current);
    if(next!==current)local.setItem(key,next);
+   if(reset){
+    // Never clear storage shared with another Pages app. Write the fresh
+    // record first so a failed write also leaves the old backup intact.
+    try{local.removeItem(key+'.before')}
+    catch(e){
+     if(current===null)local.removeItem(key);else local.setItem(key,current);
+     throw e
+    }
+   }
    raw=next;warning='';loading=replacing;return true
   }catch{warning=unavailable;return false}
+ }
+ function reset(key,{sound,mix,quietPrefs}){
+  // Explicitly keep only preferences. A save with no freeHarbour flag is
+  // interpreted by the game as an older player with all harbour homes open.
+  return commit(key,{album:{},freeHarbour:false,sound,mix,quietPrefs},true,true)
  }
  function previous(key){
   try{
@@ -170,7 +185,7 @@ function create(storage,engine){
   get available(){return !warning},get warning(){return warning},
   previous,decode:t=>decode(t,rules()),encode,
   restore:(key,v)=>commit(key,validate(v,rules()),true),
-  html,mount:(paper,key,data)=>mount(api,paper,key,data)
+  reset,html,mount:(paper,key,data,askReset=false)=>mount(api,paper,key,data,askReset)
  };
  return api
 }
@@ -186,12 +201,24 @@ function html(){
  <div><b id="saveLevels"></b><span id="saveCats"></span><span id="savePaws"></span></div></div>
  <div id="saveFiles">
  <p id="saveInfo"></p>
+ <section id="saveResetPrompt" hidden>
+ <h2 id="saveResetQuestion" tabindex="-1" aria-describedby="saveLoss">Начать с первого уровня?</h2>
+ <p id="saveLoss">Придётся заново найти котят, вышить узоры, открыть сцены и собрать награды. Начатые партии и предыдущее сохранение на этом устройстве удалятся.</p>
+ <p class="pocketHelp">Вернуть прогресс можно будет только из файла.</p>
+ </section>
  <button class="action" id="saveCopy">Сохранить копию в файл</button>
+ <button class="flat" id="saveDownload" hidden>Скачать напрямую</button>
+ <div id="saveTransfers">
  <button class="action minor" id="saveChoose">Восстановить из файла</button>
  <input type="file" id="saveFile" accept=".json,application/json" hidden>
- <button class="flat" id="saveDownload" hidden>Скачать напрямую</button>
  <button class="flat" id="saveUndo" hidden>Вернуть прошлое сохранение</button>
  <p class="pocketHelp">Для переноса на iPhone сохрани копию в «Файлы». Открой игру с иконки и выбери «Восстановить из файла».</p>
+ <button class="flat" id="saveReset">Сбросить весь прогресс</button>
+ </div>
+ <div id="saveResetActions" hidden>
+ <button class="action" id="saveErase" aria-describedby="saveLoss">Да, сбросить весь прогресс</button>
+ <button class="action minor" id="saveKeep">Оставить как есть</button>
+ </div>
  </div>
  <div id="saveConfirm" hidden>
  <h2 id="saveQuestion" tabindex="-1">Заменить прогресс?</h2>
@@ -200,7 +227,7 @@ function html(){
  <button id="saveCancel" class="action minor">Оставить как есть</button>
  </div><div id="saveMessage" role="status"></div>`
 }
-function mount(api,paper,key,data){
+function mount(api,paper,key,data,askReset){
  const $=id=>paper.querySelector('#'+id),note=s=>$('saveMessage').textContent=s;
  const [levels,cats,paws]=totals(data);
  $('savePlace').textContent=api.available?'Сохранено на этом устройстве':'Только до закрытия игры';
@@ -240,6 +267,27 @@ function mount(api,paper,key,data){
  }:download;
  const previous=api.previous(key);
  let pending=null;
+ const confirmReset=visible=>{
+  $('saveTransfers').hidden=$('saveInfo').hidden=visible;
+  $('saveResetPrompt').hidden=$('saveResetActions').hidden=!visible;
+  note('');
+  if(visible){
+   paper.scrollTop=0;
+   $('saveResetQuestion').focus({preventScroll:true})
+  }else $('saveReset').focus()
+ };
+ $('saveReset').onclick=()=>confirmReset(true);
+ $('saveKeep').onclick=()=>{
+  if(askReset)paper.querySelector('[data-do="back"]').click();else confirmReset(false)
+ };
+ $('saveErase').onclick=e=>{
+  if(e.detail>1||$('saveResetActions').hidden||$('saveFiles').hidden)return;
+  if(!api.reset(key,data)){
+   note(api.warning===changed?changed:'Не удалось сбросить прогресс. Проверь доступ к хранилищу на устройстве.');return
+  }
+  $('saveErase').disabled=true;location.reload()
+ };
+ if(askReset)confirmReset(true);
  const toggle=confirm=>{
   $('saveFiles').hidden=confirm;$('saveConfirm').hidden=!confirm;note('');
   if(!confirm)pending=null;
@@ -259,7 +307,7 @@ function mount(api,paper,key,data){
   if(f.size>LIMIT){note('Файл слишком большой. Выбери копию, сохранённую в игре.');return}
   try{
    const {data:next,at}=api.decode(await f.text());
-   if(!e.target.isConnected)return;
+   if(!e.target.isConnected||$('saveTransfers').hidden)return;
    preview(next,new Date(at).toLocaleString('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}))
   }catch{note('Эта копия не подходит. Текущая игра осталась на месте.')}
  };

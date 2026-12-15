@@ -11,6 +11,7 @@ const districts=['Гавань','Холмы','Центр','Высоты'];
 const theme=i=>chapters.reduce((n,ch,j)=>i>=ch?j:n,0),from=i=>chapters[theme(i)],last=i=>(chapters[theme(i)+1]??levels.length)-1;
 const chap=i=>names[theme(i)],area=i=>Math.floor(theme(i)/3);
 const following=i=>chapters[(theme(i)+1)%chapters.length];
+let testing=false,tester=false;
 let data={album:{},mix:{music:.56,effects:.75},freeHarbour:false,sound:true,active:null,where:0,parked:{},medals:{},stars:{},snow:{},favorite:-1,homeRun:null,book:0,journeys:{}};
 const priorData=Pocket.read(KEY);
 if(priorData)Object.assign(data,{freeHarbour:true},priorData);
@@ -34,7 +35,7 @@ const place=g=>g.hard?g.stage:Loom.guestAt(stageNo(g));
 const journey=b=>data.journeys[b]??={done:{},active:null};
 const frontier=()=>{const b=Loom.focus(data);return 100*b+Loom.front(data,b)+1};
 const chapterStart=i=>from(i)?Loom.meet[from(i)-1]+1:1;
-const opened=i=>chapterStart(i)<=frontier()||!!data.album[from(i)]||(data.freeHarbour&&from(i)<19);
+const opened=i=>testing||chapterStart(i)<=frontier()||!!data.album[from(i)]||(data.freeHarbour&&from(i)<19);
 function nextMeeting(n){return Loom.meet.findIndex((m,i)=>m>=n&&!data.album[i])}
 function milestone(n){
  const id=nextMeeting(n);
@@ -255,7 +256,7 @@ function save(){
   data.active=null;data.homeRun=null;
   data.where=from(place(game))
  }
- persist=Pocket.write(KEY,data);
+ if(!testing)persist=Pocket.write(KEY,data);
  dirty=false;pendingSave=0;
 }
 function resetScene(){
@@ -586,7 +587,7 @@ function frame(ms){
     hold=null
    }
   }
-  if(delay>0){delay-=dt;if(delay<=0)result()}
+  if(delay>0){delay-=dt;if(delay<=0)arrive()}
   for(let i=fx.length-1;i>=0;i--){
    const p=fx[i];p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=380*dt;
    if(p.age>p.life)fx.splice(i,1)
@@ -711,12 +712,14 @@ const action=(id,label,cls='')=>'<button class="action '+cls+'" data-do="'+id+'"
 const flat=(id,label)=>'<button class="flat" data-do="'+id+'">'+label+'</button>';
 const header=(small,big)=>'<div class="heading"><h1 id="modalTitle">'+big+'</h1>'+(small?'<div class="eyebrow">'+small+'</div>':'')+'</div>';
 function show(m,html,nox=false){
+ stopFilm();veil.classList.toggle('projector',m==='film');
  if(!mode)savedFocus=document.activeElement;
  if(mode==='result'||mode==='hardWin')Encore.stop();
  if(mode==='post'||mode==='keepsake')Postcards.dispose();
  if(mode==='city'){clearTimeout(mapTimer);Town.stop()}
  if(mode==='quiet')Quiet.stop();
- if(m==='city'||m==='home'||m==='locked')soundscape(page,.83);
+ if(m==='story'||m==='storyText'||m==='world')soundscape('rest',.49);
+ else if(m==='city'||m==='home'||m==='locked')soundscape(page,.83);
  else if(m==='quiet'||m==='chooser')soundscape('rest',.42);
  else if(m==='pause')soundscape('basket',.39);
  else if(m==='sound')soundscape(null,.39);
@@ -725,14 +728,15 @@ function show(m,html,nox=false){
  else if(mode==='quiet'||mode==='chooser'||mode==='sound')soundscape(page,.62);
  drag=hold=null;combo=0;mode=m;restScene=null;paper.dataset.mode=m;
  paper.classList.toggle('atlas',m==='home');paper.classList.remove('watching');veil.classList.toggle('landscape',m==='city');
- const scenic=['rankGuide','volume','shelf','city','quiet','trials','rewards','chooser','locked','hardWin','home','albumItem','result','post','confirm','keepsake'].includes(m);
+ const scenic=['film','world','story','storyText','rankGuide','volume','shelf','city','quiet','trials','rewards','chooser','locked','hardWin','home','albumItem','result','post','confirm','keepsake'].includes(m);
  document.body.classList.toggle('scenic',scenic);
- Harbour.reduce(!scenic||m==='quiet'||m==='city'||reduced);
+ Harbour.reduce(!scenic||m==='film'||m==='quiet'||m==='city'||reduced);
  paper.innerHTML=(nox?'':'<button class="close" aria-label="Назад" data-do="back">'+Stitch('back')+'</button>')+html;
  stage.inert=true;veil.hidden=false;paper.classList.remove('open');void paper.offsetWidth;paper.classList.add('open');paper.scrollTop=0;
  paper.focus({preventScroll:true})
 }
 function close(){
+ stopFilm();veil.classList.remove('projector');
  if(mode==='result'||mode==='hardWin')Encore.stop();
  if(mode==='post'||mode==='keepsake')Postcards.dispose();
  if(mode==='city'){clearTimeout(mapTimer);Town.stop()}
@@ -742,6 +746,17 @@ function close(){
 let viewed=0,postOrigin='',confirmOrigin='',target=0,fromMenu=false;
 let previousRewards='',trialFrom='',trialChapter=0,rewardFrom='',soundFrom='',quietCat=0,visitPet=false,heldTime=0;
 function back(){
+ if(mode==='film'){finishFilm?.(true);return}
+ if(mode==='studio'){menu();return}
+ if(mode==='storyText'||mode==='world'){story(mode);return}
+ if(mode==='story'){
+  if(storyFrom==='pause')menu();
+  else if(storyFrom==='shelf')shelf('shelf');
+  else if(storyFrom==='home')home(chapter);
+  else if(storyFrom==='result')result();
+  else city();
+  return
+ }
  if(mode==='pocket'){menu();return}
  if(mode==='replaceRun'){if(confirmOrigin==='volume')volume(bookPage);else if(confirmOrigin==='pause')menu();else if(confirmOrigin==='albumItem')viewCat(viewed,viewOrigin);else city();return}
  if(mode==='volume'){shelf('volume');return}
@@ -801,9 +816,145 @@ function menu(){
  show('pause',header(game.hard?'Сложно · '+game.level.name:'Том '+(game.book+1)+' · Уровень '+stageNo(game),'Пауза')+'<p>'+(game.level.moon?'Собери Лунного кота':'Плед для '+game.level.for+' · '+Math.min(game.rows.length,game.level.rows)+' / '+game.level.rows)+'</p>'+
  action('close','Продолжить')+undoButton()+'<div class="actions">'+action('sound',Stitch(data.sound?'ear':'mute')+'Звук','minor')+action('help',Stitch('help')+'Правила','minor')+'</div>'+
  (game.hard?action('leave','К обычной игре','minor'):'')+action('city','В город','minor')+action('shelf','Тысяча стежков · '+Loom.sum(data)+'/1000','minor')+
- '<div class="actions">'+flat('retry','Заново')+flat('pocket','Мой прогресс')+'</div>'+
- (persist?'':'<p>'+Pocket.warning+'</p>'))
+ '<div class="actions">'+action('story',Stitch('album')+'История','minor')+(testing?'':action('pocket',Stitch('ribbon')+'Мой прогресс','minor'))+'</div>'+
+ '<div class="actions">'+flat('retry','Заново')+(testing?'':flat('resetProgress','Сбросить весь прогресс'))+'</div>'+
+ (persist?'':'<p>'+Pocket.warning+'</p>')+studioControl());
+ let taps=0,last=0;
+ el('modalTitle').onclick=()=>{
+  if(testing||tester)return;
+  const now=performance.now();if(now-last>1200)taps=0;
+  last=now;if(++taps===5)askTester()
+ }
 }
+// Story progress is derived from the campaign. The bitmap marks first view,
+// never awards a rescue and is the only film state that travels in a save.
+const beatFor=n=>Cinema.levels.indexOf(n);
+const unlockedFilm=id=>id===0||testing||Loom.won(data,...Loom.pair(Cinema.levels[id]));
+let storyFrom='pause',storyScroll=0,part=0,finishFilm=null,filmAfter=null;
+function stopFilm(){
+ if(mode!=='film')return;
+ Sound.sea(false);Cinema.clear();finishFilm=null;filmAfter=null
+}
+function film(id,after,cover=false){
+ if(!Number.isInteger(id)||id<0||id>13||!unlockedFilm(id))return;
+ show('film',Cinema.html(id,cover),true);
+ let completed=false;
+ const done=skip=>{
+  if(completed||mode!=='film'||finishFilm!==done)return;
+  completed=true;data.cinema=(data.cinema||0)|(1<<id);
+  if(id===12&&skip)data.cinema|=1<<13;
+  save();
+  if(id===12&&!skip)film(13,after);
+  else after()
+ };
+ finishFilm=done;filmAfter=after;
+ restScene=Cinema.mount(paper,id,cover,reduced,done)
+}
+function arrive(){
+ const id=beatFor(stageNo(game));
+ if(game.end==='win'&&!game.hard&&fresh&&id>0&&!(data.cinema&(1<<id)))film(id,result);
+ else result()
+}
+function story(origin=mode){
+ if(origin!=='film'&&origin!=='story'&&origin!=='storyText'&&origin!=='world'){
+  storyFrom=origin;storyScroll=0
+ }
+ let items='';
+ for(let id=0;id<13;id++){
+  const available=unlockedFilm(id),pos=Cinema.levels[id],len=Cinema.lengths[id]+(id===12?16:0);
+  const label=!id?'Пролог':id===12?'Финал':names[id-1];
+  const tag=available?label+' · '+len+' с':'После уровня '+pos;
+  items+='<div class="storyRow"><button class="storyWatch" data-do="watch'+id+'" '+(available?'':'disabled')+'><canvas id="filmIcon'+id+'" aria-hidden="true"></canvas><span><small>'+tag+'</small><b>'+(available?Cinema.names[id]:label)+'</b></span>'+
+  (available?Stitch('play'):'<i class="sewnLock" aria-hidden="true"></i>')+'</button>'+
+  (available&&id?'<button data-do="text'+id+'" class="storyRead" aria-label="Читать главу «'+label+'»">'+Stitch('album')+'</button>':'')+'</div>'
+ }
+ show('story',header('История города','Место с краешку')+
+ '<button class="nightNote" data-do="world"><span>'+Stitch('star')+' Ночь открытых окон</span>'+Stitch('arrow')+'</button>'+
+ '<div class="storyList">'+items+'</div>'+(unlockedFilm(13)?action('watch13',Stitch('rest')+'Снова под плед','minor'):''));
+ for(let id=0;id<13;id++){
+  const a=prep(el('filmIcon'+id),68,66,2);
+  const i=id?last(chapters[id-1]):0,ok=unlockedFilm(id);
+  circ(a,33,33,30,ok?'#294b61':'#ecd7b5');
+  a.setLineDash([2,3]);circ(a,33,33,27,null,ok?'#f4cc89':'#b99469',1.25);a.setLineDash([]);
+  if(!ok)star(a,33,33,13.5,'#f7e9c9','#c69e77',.06);
+  else{cat(a,levels[i].cat,32,34,21,{id:i,tilt:Math.sin(i)*.13,pawR:.8,face:id%3?'open':'smile'});if(!(data.cinema&(1<<id)))star(a,54,12,8,honey,'#a65247',.16)}
+ }
+ paper.scrollTop=storyScroll
+}
+function readWorld(){
+ if(mode==='story')storyScroll=paper.scrollTop;
+ show('world',header('Город у моря','Ночь открытых окон')+'<div class="lorePage">'+Tales.world.map((e,i)=>'<h2>'+Stitch(['star','cat','album','ribbon'][i])+e.title+'</h2><p>'+e.text+'</p>').join('')+'</div>'+action('watch0',Stitch('play')+'Смотреть пролог')+flat('back','К главам'))
+}
+function readPart(id){
+ if(!Number.isInteger(id)||id<1||id>12||!unlockedFilm(id))return;
+ if(mode==='story')storyScroll=paper.scrollTop;
+ part=id;
+ const lo=chapters[id-1],hi=last(lo),e=Tales.exits[id-1];
+ let html=header('Глава '+id+' · '+districts[Math.floor((id-1)/3)],names[id-1])+'<div class="lorePage">';
+ for(let i=lo;i<=hi;i++)html+='<div class="loreLine"><canvas id="taleFace'+i+'" aria-hidden="true"></canvas><p><b>Уровень '+Loom.meet[i]+'</b>'+Tales.beats[i]+'</p></div>';
+ show('storyText',html+'<h2>'+Cinema.names[id]+'</h2><p>'+e.exit+'</p><p>'+e.detail+'</p>'+(id===12?'<p>Клубочек пришивает сотую звезду. Плюша и Персик подвигаются, и по площади пробегает маленькая волна. С краю видна подушка с двумя узелками. «Тебе тут оставили место».</p>':'')+'</div>'+action('watch'+id,Stitch('play')+'Смотреть сцену')+flat('back','К главам'));
+ for(let i=lo;i<=hi;i++)cat(prep(el('taleFace'+i),60,60,2),levels[i].cat,29,30,24,{id:i,pawR:.6})
+}
+function previewFilm(id){
+ const source=mode;
+ if(source==='story')storyScroll=paper.scrollTop;
+ film(id,()=>source==='storyText'?readPart(part):source==='world'?readWorld():story('film'))
+}
+function openPocket(ask=false){
+ if(testing)return;
+ save();show('pocket',Pocket.html());Pocket.mount(paper,KEY,data,ask)
+}
+// Only a verifier ships with Pages. The local test session runs on a
+// throwaway copy, outside both the production key and exported backups.
+const permitKey='klubkom.preview-session';
+async function digest(value){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+ return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
+}
+const permitted=async proof=>typeof proof==='string'&&proof.length===64&&await digest(proof)==='d89c4f72282e91ade39622b79563f89c08b7659a404e69d3bd4b85836491b441';
+async function rememberTester(){
+ try{
+  if(await permitted(sessionStorage.getItem(permitKey))){tester=true;if(mode==='pause')menu()}
+ }catch{}
+}
+function askTester(){
+ show('studio',header('Личный доступ','Тестирование')+
+  '<form id="permitForm" autocomplete="off"><label for="permitInput">Код для этого сеанса</label><input id="permitInput" type="password" maxlength="48" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required><p id="permitError" role="alert"></p><button type="submit" class="action">Подтвердить</button></form>'+flat('back','Отмена'));
+ const input=el('permitInput'),form=el('permitForm'),error=el('permitError');
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   const proof=await digest(input.value.toLowerCase().replace(/[\s-]/g,''));
+   if(!await permitted(proof)){error.textContent='Код не подошёл.';return}
+   if(!form.isConnected)return;
+   tester=true;input.value='';
+   try{sessionStorage.setItem(permitKey,proof)}catch{}
+   menu();paper.scrollTop=paper.scrollHeight
+  }catch{error.textContent='Открой игру через защищённое соединение.'}
+ };
+ input.focus()
+}
+function studioControl(){
+ if(testing)return action('endTest','Вернуть обычную игру','minor');
+ if(!tester)return '';
+ return '<div class="testStrip"><b>Тестирование</b><small>Доступ ко всем уровням и сценам до перезагрузки. Основное сохранение останется без изменений.</small>'+action('beginTest','Открыть все районы','minor')+flat('forgetTest','Скрыть доступ')+'</div>'
+}
+function beginTest(){
+ if(!tester||testing||mode!=='pause')return;
+ save();
+ if(!persist){
+  show('studio',header('Нет автосохранения','Сначала сохрани копию')+'<p>Текущая партия не записалась. При выходе из теста игра загрузится заново.</p>'+action('pocket','Мой прогресс')+flat('back','Назад'));return
+ }
+ data=JSON.parse(JSON.stringify(data));testing=true;
+ if(game.hard)leaveHard();
+ city(0)
+}
+function releasePermit(){
+ tester=false;try{sessionStorage.removeItem(permitKey)}catch{}
+ if(!testing)menu()
+}
+
+
 function soundStatus(state){
  const msgs={missing:'Не загрузился звук. Проверь соединение и нажми «Проверить звук».',ready:'Звук включён',off:'Звук выключен',blocked:'Браузер прервал звук. Нажми «Проверить звук».',unsupported:'Этот браузер не поддерживает звук игры.',waiting:'Нажми «Проверить звук», чтобы запустить аудио.'};
  const warn=state==='missing'||state==='blocked'||state==='unsupported';
@@ -1086,7 +1237,7 @@ function city(p=page){
  '<span>'+Stitch('cat')+'Дома '+n+' из 100</span></button></div>'+
  icon('rewards','present','Награды','prizeTag')+'</div>'+
  '<button class="tack" id="lookOut" data-do="lookOut" title="Спрятать кнопки" aria-label="Спрятать кнопки" aria-pressed="false">'+Stitch('look')+'</button></div>'+
- '<button id="mapBooks" class="shelfTab" data-do="shelf">'+Stitch('album')+'<span>Тома · '+Loom.sum(data)+'/1000</span></button>'+
+ '<button id="mapBooks" class="shelfTab" data-do="shelf">'+Stitch('album')+'<span>'+(testing?'Тест · все уровни':'Тома · '+Loom.sum(data)+'/1000')+'</span></button>'+
  '<nav id="areas" aria-label="Перейти в район" hidden>'+tabs+'</nav><div class="scrollThread" aria-hidden="true"><i id="spool"></i></div>'+
  '<div id="mapDock">'+tool('challengers','paw','Сложные','Сложные уровни')+
  '<button id="mapGo" class="'+(final?'plaid':'')+'" data-do="'+(final?'shelf':'continue')+'"><canvas aria-hidden="true" id="nextHome"></canvas><span><strong>'+label+'</strong><small>'+subtitle+'</small></span></button>'+
@@ -1124,18 +1275,18 @@ function home(i=chapter){
  const size=last(i)-chapter+1,done=levels.slice(chapter,chapter+size).filter((_,j)=>data.album[chapter+j]).length;
  const next=frontier(),complete=done===size;
  const grid=levels.slice(chapter,chapter+size).map((l,j)=>{
-  const n=j+chapter,won=data.album[n],lock=!won&&Loom.meet[n]>next;
+  const n=j+chapter,won=data.album[n],lock=!testing&&!won&&Loom.meet[n]>next;
   const status=won?data.medals[n]?'Золотая лапа':'Дома':'Уровень '+Loom.meet[n];
   return '<button class="patch '+(!won&&!lock?'current':'')+'" data-do="room'+n+'" aria-label="'+l.name+' · '+Loom.rank(n).name+' · '+status+'" '+(lock?'disabled':'')+'><canvas id="l'+n+'"></canvas><b>'+l.name+'</b>'+Loom.tag(n)+'</button>'
  }).join('');
  const titleBanner='<div class="vista v'+chapter+'"><canvas id="scene"></canvas><div class="count">Уровни '+chapterStart(chapter)+'–'+Loom.meet[last(i)]+' · '+done+'/'+size+'</div><h1 id="modalTitle">'+chap(chapter)+'</h1></div>';
- const play=complete?action('challengers',Stitch('paw')+'Сложные уровни'):action('advance','Дальше · Уровень '+next);
- const text=complete?'Коснись котёнка, чтобы увидеть его узор.':'Следующая встреча · '+milestone(next);
- show('home',titleBanner+'<p class="story">'+text+'</p><div class="patches '+(size===7?'seven':'')+'">'+grid+'</div>'+play+'<div class="actions">'+flat('rarity','Редкость')+flat('shelf','Все уровни')+'</div>'+(collected()&&chapter===13?flat('keepsake','Общая открытка'):''));
+ const play=testing?action('demo'+chapterStart(i),'Тест · Уровень '+chapterStart(i)):complete?action('challengers',Stitch('paw')+'Сложные уровни'):action('advance','Дальше · Уровень '+next);
+ const text=testing?'Тестовый просмотр · изменения не сохраняются':complete?'Коснись котёнка, чтобы увидеть его узор.':'Следующая встреча · '+milestone(next);
+ show('home',titleBanner+'<p class="story">'+text+'</p><div class="patches '+(size===7?'seven':'')+'">'+grid+'</div>'+play+'<div class="actions">'+flat('rarity','Редкость')+flat('shelf','Все уровни')+flat('story','История')+'</div>'+(collected()&&chapter===13?flat('keepsake','Общая открытка'):''));
 
  Town.vista?.(prep(el('scene'),376,106,2),theme(i));
  for(let j=0;j<size;j++){
-  const i=j+chapter,l=levels[i],a=prep(el('l'+i),104,86,2),won=data.album[i],lock=!won&&Loom.meet[i]>next,cur=!won&&!lock;
+  const i=j+chapter,l=levels[i],a=prep(el('l'+i),104,86,2),won=data.album[i],lock=!testing&&!won&&Loom.meet[i]>next,cur=!won&&!lock;
   const x=52,y=42,r=cur?39:35;
   circ(a,x,y+2,r,lock?'#cea77c':'#784044');
   circ(a,x,y,r,lock?'#edded0':cur?'#ffb753':'#356278',lock?'#bc9878':cur?'#bc6348':'#193647',1.6);
@@ -1243,7 +1394,7 @@ function viewCat(i,origin=mode){
  viewed=i;viewOrigin=origin;
  const l=levels[i],item=data.album[i];
  const {goal,bonuses,resumed}=trialInfo(i);
- show('albumItem',header('Встреча · '+Loom.meet[i]+' · '+l.scene,l.name)+'<button data-do="rarity">'+Loom.tag(i)+'</button><div class="sampler">'+Loom.strip(data,i)+'</div>'+'<canvas id="reward"></canvas><p>'+Soul.get(i).bio+'</p>'+
+ show('albumItem',header('Встреча · '+Loom.meet[i]+' · '+l.scene,l.name)+'<button data-do="rarity">'+Loom.tag(i)+'</button><div class="sampler">'+Loom.strip(data,i)+'</div>'+'<canvas id="reward"></canvas><div class="stitchBio"><p>'+Tales.bios[i]+'</p><details><summary>Как мы встретились</summary><p>'+Tales.beats[i]+'</p><small>Где погладить · '+Soul.get(i).hint+'</small></details></div>'+
  '<div class="trial"><b>Сложный · '+goal+'</b><small>'+bonuses+'</small>'+
  action('hard',Stitch('paw')+(resumed?'Продолжить на сложном':'Сыграть на сложном'))+'</div>'+
  '<div class="actions">'+action('post',Stitch('album')+'Открытка','minor')+action('quiet',Stitch('paw')+'Погладить','minor')+'</div>'+(Loom.meet[i]<=frontier()?flat('redo','Повторить встречу · '+Loom.meet[i]):flat('shelf','Перейти к узорам')));
@@ -1286,13 +1437,13 @@ function result(){
   const made=tally===size;
   const nextId=nextMeeting(next);
   o.title=finish&&fresh?'Тысяча стежков!':first?l.name+' дома!':cap?'Том '+(g.book+1)+' готов!':!fresh?'Как уютно!':made?'Узор готов!':g.maxChain>=3?'Вот это цепочка!':['Мягче облачка!','Ещё один стежок!','Мур-р-р, тепло!','Лапки в тепле!'][n%4];
-  o.body=finish&&fresh?'Клубочек закончил последний узор. Теперь все сто котят на одном пледе.':first?l.story:cap&&!finish?'Готов новый узор. Дальше — «'+Kittens.books[g.book+1].name+'».':
+  o.body=finish&&fresh?'Клубочек закончил последний узор. Теперь все сто котят на одном пледе.':first?Tales.beats[i]:cap&&!finish?'Готов новый узор. Дальше — «'+Kittens.books[g.book+1].name+'».':
    !fresh?'Повторная игра. Рекорд на этом уровне · '+journey(g.book).done[g.stage]+' '+wordMoves(journey(g.book).done[g.stage])+'.':
    nextId>=0?'Следующая встреча · '+milestone(next)+'.':finish?'Все сто котят вплели свои узоры в один плед.':'Вышиваем общий плед. Осталось стежков · '+(1000-total)+'.';
   o.stats=first?'Дома · '+residents().length+' из 100':(fresh?'Узор · '+tally+' из '+size:g.turn+' '+wordMoves(g.turn))+'   ·   '+total+'/1000';
-  const forward=finish?action('cloth','Мой плед · 1000 стежков'):cap?action('volume'+Loom.focus(data),'Том '+(Loom.focus(data)+1)+' · '+Kittens.books[Loom.focus(data)].name):action('advance','Дальше · Уровень '+next);
+  const forward=testing?action('shelf','Тест · К томам'):finish?action('cloth','Мой плед · 1000 стежков'):cap?action('volume'+Loom.focus(data),'Том '+(Loom.focus(data)+1)+' · '+Kittens.books[Loom.focus(data)].name):action('advance','Дальше · Уровень '+next);
   const more=meet&&data.album[i]?action('trial',Stitch('paw')+(data.medals[i]?'Сложный · Лапа получена':'Сложный · За золотую лапу'),'minor'):flat('shelf',Stitch('album')+'Мой плед');
-  o.actions=(fresh&&!meet?Loom.strip(data,i,true):'')+forward+(meet?more:'')+pair(flat('post',Stitch('album')+'Открытка'),town)+(!meet?more:'')+
+  o.actions=(fresh&&!meet?Loom.strip(data,i,true):'')+forward+(meet?more:'')+pair(flat('post',Stitch('album')+'Открытка'),town) +(!meet&&!testing?more:'')+
    (data.album[i]&&!claimed?flat('keep','Заменить плед в домике'):'')+(allHome()&&finish?flat('grand','Общая открытка со всеми котятами'):'')
  }
  show(hard?'hardWin':'result',Encore.html(o),true);
@@ -1341,21 +1492,23 @@ function shelf(origin=mode){
  if(origin!=='volume'&&origin!=='rankGuide'&&origin!=='shelf'){shelfOrigin=origin;shelfY=0}
  const total=Loom.sum(data),head=Loom.focus(data);
  const rows=Kittens.books.map((l,b)=>{
-  const n=Loom.total(data,b),open=Loom.open(data,b),range=(100*b+1)+'–'+(100*b+100);
+  const n=Loom.total(data,b),open=testing||Loom.open(data,b),range=(100*b+1)+'–'+(100*b+100);
   return '<button data-do="volume'+b+'" class="volumeRow" style="--thread:'+Loom.color[b]+'" '+(!open?'disabled':b===head?'aria-current="step"':'')+'>'+
    '<span class="binding">'+(b+1)+'</span><span><b>'+l.name+'</b><small>Уровни '+range+'</small></span>'+
    '<span class="pageNum">'+(open?n===100?Stitch('check'):n+' / 100':'После '+b*100)+'</span>'+(open?Stitch('arrow'):'')+'</button>'
  }).join('');
  show('shelf',header('Пройдено '+total+' из 1 000','Тысяча стежков')+
+ (testing?'<p class="testNotice">Тестирование · прогресс не сохраняется</p>':'')+
  '<canvas id="quilt" aria-label="Твой плед из пройденных уровней"></canvas>'+
  '<p class="weft">'+(total===1000?'Последняя ниточка на месте. Твой плед готов!':'За каждый новый уровень в плед вплетается один стежок. Собери весь рисунок за десять томов.')+'</p>'+
  (total===1000?action('cloth','Открытка с пледом'):action('volume'+head,'Том '+(head+1)+' · '+Kittens.books[head].name))+
+ action('story',Stitch('album')+'История города','minor')+(testing?flat('endTest','Вернуть обычную игру'):'')+
  '<div class="volumes">'+rows+'</div>'+flat('rarity','Редкость котят'));
  Loom.cloth(prep(el('quilt'),320,200,2.5),data);
  paper.scrollTop=shelfY;
 }
 function volume(b){
- if(!Loom.open(data,b))return;
+ if(!testing&&!Loom.open(data,b))return;
  if(mode==='shelf')shelfY=paper.scrollTop;
  bookPage=b;
  const l=Kittens.books[b],n=Loom.total(data,b),run=data.journeys[b]?.active;
@@ -1371,7 +1524,7 @@ function volume(b){
    html+='<section class="stops"><h2>'+'Уровни '+numbered(b,first)+'–'+numbered(b,lastId)+'</h2><div>';
    for(let i=first;i<=lastId;i++){
     const done=Loom.won(data,b,i),num=numbered(b,i),here=dest===i,meet=Loom.meet.includes(num);
-    html+='<button data-do="stop'+i+'" aria-label="Уровень '+num+' · '+levels[Loom.helpers[num]].name+(done?' · пройден':'')+'" '+(done?'class="stitched"':'')+(here?' aria-current="step"':'')+(!done&&i>Loom.front(data,b)?' disabled':'')+(meet?' data-meet aria-description="Встреча с котёнком"':'')+'>'+num+'</button>'
+    html+='<button data-do="stop'+i+'" aria-label="Уровень '+num+' · '+levels[Loom.helpers[num]].name+(done?' · пройден':'')+'" '+(done?'class="stitched"':'')+(here?' aria-current="step"':'')+(!testing&&!done&&i>Loom.front(data,b)?' disabled':'')+(meet?' data-meet aria-description="Встреча с котёнком"':'')+'>'+num+'</button>'
    }
    html+='</div></section>'
   }
@@ -1398,12 +1551,12 @@ function clothCard(){
 }
 function playNumber(num,force=false){
  const [b,i]=Loom.pair(num);
- if(!Number.isInteger(num)||num<1||num>1000||!Loom.open(data,b)||i>Loom.front(data,b)&&!Loom.won(data,b,i))return;
+ if(!Number.isInteger(num)||num<1||num>1000||!testing&&(!Loom.open(data,b)||i>Loom.front(data,b)&&!Loom.won(data,b,i)))return;
  if(game.hard)leaveHard();
  if(!force&&!game.end&&game.book===b&&game.stage===i){close();return}
  save();
  const run=journey(b),old=run.active;
- if(!force&&old&&old.stage!==i&&old.turn>0){
+ if(!testing&&!force&&old&&old.stage!==i&&old.turn>0){
   pendingBook=num;confirmOrigin=mode;
   show('replaceRun',header('Том '+(b+1),'Сменить уровень?')+'<p>Попытка на уровне '+numbered(b,old.stage)+' прервётся. Все готовые стежки останутся.</p>'+action('switchRun','Начать уровень '+num)+action('back','Назад','minor'));return
  }
@@ -1429,7 +1582,16 @@ function continueRun(){
 paper.addEventListener('click',e=>{
  const btn=e.target.closest('button');if(!btn||btn.disabled)return;
  const v=btn.dataset.do;if(!v)return;
- if(mode!=='sound'){unlockSound();if(mode!=='quiet'&&v!=='sound')ping()}
+ if(mode!=='sound'){unlockSound();if(mode!=='quiet'&&mode!=='film'&&v!=='sound')ping()}
+ if(mode==='film'){
+  if(v==='skipFilm'||v==='finishFilm')finishFilm?.(v==='skipFilm');
+  else if(v==='startFilm')film(0,close);
+  else if(v==='holdFilm'){if(Cinema.current?.end)film(13,filmAfter);else Cinema.current?.hold()}
+  return
+ }
+ if(v.startsWith('demo')&&testing){playNumber(+v.slice(4));return}
+ if(v.startsWith('watch')){previewFilm(+v.slice(5));return}
+ if(v.startsWith('text')){readPart(+v.slice(4));return}
  if(v.startsWith('volume')){volume(+v.slice(6));return}
  if(v.startsWith('read')){const b=+v.slice(4);playNumber(numbered(b,data.journeys[b]?.active?.stage??Loom.front(data,b)));return}
  if(v.startsWith('stop')){playNumber(numbered(bookPage,+v.slice(4)));return}
@@ -1443,7 +1605,8 @@ paper.addEventListener('click',e=>{
  if(v.startsWith('pick')){const i=+v.slice(4);quiet(i,quietOrigin,chooseFor==='scarf'||visitPet,chooseFor==='scarf'?0:heldTime);return}
  const acts={
   shelf,cloth:clothCard,rarity:rankGuide,
-  pocket:()=>{save();show('pocket',Pocket.html());Pocket.mount(paper,KEY,data)},
+  pocket:()=>openPocket(),resetProgress:()=>openPocket(true),story,world:readWorld,
+  beginTest,endTest:()=>{if(testing)location.reload()},forgetTest:releasePermit,
   grand,keepsake,keep:()=>{const i=hero(game),old=data.album[i];if(!old)return;old.rows=record().rows;claimed=true;save();result()},
   help,back,close,post:postcard,undo,rewards,
   quiet:()=>quiet(mode==='albumItem'?viewed:favorite(),mode,mode==='albumItem'),city:()=>city(['pause','hardWin','result'].includes(mode)?area(place(game)):page),
@@ -1480,6 +1643,8 @@ function refresh(){cancelAnimationFrame(resizeJob);resizeJob=requestAnimationFra
 window.addEventListener('resize',refresh);
 document.fonts.ready.then(()=>{logo();render()});
 page=area(place(game));
-if(!game.hard&&!game.turn&&residents().length>0&&!game.link&&queueSwap<0)city(page);
+rememberTester();
+if(!game.hard&&!game.turn&&!game.link&&queueSwap<0&&stageNo(game)===1&&!residents().length&&!Loom.sum(data)&&!(data.cinema&1))film(0,close,true);
+else if(!game.hard&&!game.turn&&residents().length>0&&!game.link&&queueSwap<0)city(page);
 requestAnimationFrame(frame);
 })();

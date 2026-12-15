@@ -9,3 +9,9 @@
 .pocketCard b{display:block;font-size:clamp(15px,4.6vw,18px);color:var(--ink);margin-bottom:3px}
 #savePreview{padding:12px 5px;border-block:1.5px dashed #c68d5f}
 #saveMessage:not(:empty){font-size:15px;color:#833e2e;margin-top:12px;overflow-wrap:anywhere}
+#paper #saveReset,#paper [data-do="resetProgress"]{color:#933e32}
+#saveTransfers .pocketHelp{padding-bottom:12px;border-bottom:1.5px dashed #c68d5f}
+#paper #saveErase{background:linear-gradient(#ffb895,#ff987c);color:#592621;box-shadow:0 3px #b85d4c;outline-color:#892e2566}
+#paper #saveErase:active{box-shadow:none}
+#paper #saveResetQuestion{color:#84392a;text-wrap:balance;outline:none}
+#saveResetPrompt #saveLoss{margin:8px auto}

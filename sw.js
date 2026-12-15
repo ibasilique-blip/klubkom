@@ -2,7 +2,7 @@
 // Keep each GitHub Pages project isolated on a shared host.
 const ROOT = self.registration.scope;
 const PREFIX = 'klubkom:' + ROOT + ':';
-const CACHE = PREFIX + 'v10-d65d1210a911';
+const CACHE = PREFIX + 'v11-ed05fea317df';
 const FILES = [
   "apple-touch-icon.png",
   "art.js?v=9",
@@ -45,16 +45,21 @@ const FILES = [
   "audio/wool.mp3?v=9",
   "audio/wool1.mp3?v=9",
   "beacon.webp?v=9",
+  "bookends.js?v=11",
   "breath.js?v=9",
   "cards.js?v=9",
   "charms.js?v=10",
+  "cinema.css?v=11",
+  "cinema.js?v=11",
   "clouds.webp?v=10",
+  "dusk.js?v=11",
+  "early.js?v=11",
   "encore.css?v=10",
-  "encore.js?v=10",
+  "encore.js?v=11",
   "engine.js?v=10",
   "fabric.js?v=9",
   "game.css?v=9",
-  "game.js?v=10",
+  "game.js?v=11",
   "grand.js?v=9",
   "harbour.js?v=9",
   "icon-192.png",
@@ -62,21 +67,24 @@ const FILES = [
   "icon.svg?v=9",
   "index.html",
   "install.js",
+  "late.js?v=11",
   "life.js?v=9",
   "loom.css?v=10",
   "loom.js?v=10",
   "manifest.webmanifest",
   "map.webp?v=9",
   "nunito.ttf",
-  "pocket.css?v=10",
-  "pocket.js?v=10",
+  "pocket.css?v=11",
+  "pocket.js?v=11",
   "quiet.css?v=9",
   "quiet.js?v=9",
   "residents.js?v=9",
   "sky.webp?v=9",
   "soul.js?v=9",
   "sound.js?v=9",
-  "town.js?v=10",
+  "tales.js?v=11",
+  "thread.js?v=11",
+  "town.js?v=11",
   "ui.js?v=9"
 ].map(file => new URL(file, ROOT).href);
 const HOME = new URL('index.html', ROOT).href;

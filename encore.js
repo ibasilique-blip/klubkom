@@ -219,9 +219,60 @@ function shower(c,age,win,v){
   c.restore()
  }
 }
-function animateKitten(c,o,v,t,age,side,fg){
+// Peel back one corner. Clipping the *real* knit on its moving diagonal
+// leaves the edge of the pillow visible under the little embroidered patch.
+function corner(c,fg,raise,d,amount){
+ const x=190+100*d,y=217-raise;
+ c.save();c.translate(x,y);c.scale(-d,1);
+ c.beginPath();c.moveTo(-W,-H);c.lineTo(W,-H);c.lineTo(W,H);
+ c.lineTo(56*amount,H);c.lineTo(56*amount,0);c.lineTo(0,-53*amount);c.lineTo(-W,-53*amount);c.closePath();c.clip();
+ c.scale(-d,1);c.translate(-x,-y);
+ c.drawImage(fg,0,-raise,W,H);c.restore();
+ c.save();c.translate(x,y);c.scale(-d*amount,amount);
+ const flap='M1 -53C13 -52 29 -57 42 -56Q56 -56 55 -42C54 -21 51 -13 56 0Z';
+ c.save();c.translate(2,-2);draw(c,flap,'#54214355','#54214333',2);c.restore();
+ draw(c,flap,grad(c,-56,-3,'#ffffda','#ffdda1','#f2ad73'),'#854259',1.9);
+ seam(c,'M10 -49Q55 -59 50 -41L50 -11','#cc7062');
+ line(c,2,-53,55,-1,'#fff5ca',2.4);
+ c.translate(36,-36);c.rotate(.24);
+ for(const k of [-1,0,1]){
+  c.save();c.translate(k*7,k?-4:-8);c.rotate(.36*k);
+  circ(c,0,0,2.75,'#f56871','#a93d51',1.1,3.5);
+  line(c,-.75,-1.9,-1,-.85,'#ffb499',1);c.restore()
+ }
+ draw(c,'M-8 5C-6 1 -4 -2 0 -2C4 -2 6 2 8 5Q10 12 2 10Q0 9 -3 10Q-11 12 -8 5Z','#e65363','#a93d51',1.25);
+ seam(c,'M-6 6Q0 -4 6 6Q6 8 4 8L-5 8Z','#ffd6a1',1.25);
+ c.restore()
+}
+// One strand, first wriggling up from the ball, then curling into whiskers
+// under the nose. The smaller kitten catches the end and offers it back.
+function looseEnd(c,t,ballX,ballY,noseX,noseY,tilt,handX,handY){
+ const out=smooth((t-.23)/.88),caught=smooth((t-1.76)/.83);
+ if(!out)return;
+ const co=Math.cos(tilt),si=Math.sin(tilt);
+ // Points travel from the ball via the muzzle to the final arc of thread.
+ const at=(u,v,x,y)=>{
+  const X=noseX+co*u-si*v,Y=noseY+si*u+co*v;
+  return [ballX+out*(X-ballX)+caught*(x-X),ballY+out*(Y-ballY)+caught*(y-Y)]
+ };
+ c.save();c.beginPath();c.moveTo(ballX+9,ballY+5);
+ c.bezierCurveTo(...at(-77,120,79,222),...at(-90,-31,133,207),...at(-49,2,144,214));
+ c.bezierCurveTo(...at(-31,10,154,221),...at(-36,-12,157,207),...at(-44,-5,149,210));
+ c.bezierCurveTo(...at(-58,8,136,218),...at(-16,20,192,220),...at(0,3,217,217));
+ c.bezierCurveTo(...at(16,20,264,211),...at(58,8,handX-17,handY+15),...at(44,-5,handX,handY));
+ c.bezierCurveTo(...at(36,-12,handX-3,handY-17),...at(31,10,handX-28,handY-19),...at(49,2,handX-23,handY-6));
+ for(const [width,col] of [[4.8,'#912844'],[3.1,'#fa5750'],[1.1,'#ffbaa2']]){
+  if(width<2)c.setLineDash([3,5]);
+  c.strokeStyle=col;c.lineWidth=width;c.stroke()
+ }
+ c.restore()
+}
+function animateKitten(c,o,v,t,age,side,fg,secret,marked){
  const {i,level,win,reduced}=o;
- const w=age<1.6?pulse(age,0,1.6):0;
+ const w=!secret&&age<1.6?pulse(age,0,1.6):0;
+ const reveal=secret?smooth(age/.36)*(1-smooth((age-1.12)/.45)):0;
+ const reach=secret?smooth((age-.66)/.54)*(1-smooth((age-1.69)/.51)):0;
+ const yawn=secret?pulse(age,.98,1.92):0;
  const pop=win?smooth(t/.42):smooth(t/.82);
  const hop=win?pulse(t,.12,.73):0;
  const sit=win?pulse(t,.5,.93):0;
@@ -229,38 +280,52 @@ function animateKitten(c,o,v,t,age,side,fg){
  const greet=win?pulse(t,.25,1.46):pulse(t,.53,1.96);
  const snug=(1-pop)*.25+(win?0:pulse(t,.2,2.3));
  const hang=reduced?0:Math.sin(1.8*t+i);
- const face=age<.83?'purr':age<1.52?'wink':win?
+ const face=secret&&age<2.25?(age<.94?'wide':yawn>.24?'yawn':reach>.48?'blink':'purr'):age<.83?'purr':age<1.52?'wink':win?
   (t<.24?'ooh':t<1.24?'smile':t<2.43?'twinkle':t<2.62?'blink':'open'):
-  (t<.52?'blink':t<1.32?'gentle':t<2.3?'wink':'open');
+  (t<.52?'blink':t<1.08?'gentle':t<1.89?'ooh':t<2.3?'wink':'open');
  const tilt=(win?-.055:.105)*(v===1?-1:1);
- const pose=Soul.blend(i,'rest',t,{reduced},{small:true,face,tilt:tilt+.1*hop+side*w*.123,earR:snug*.5+w*.16,earL:snug*.4+w*.25,
+ const pose=Soul.blend(i,'rest',t,{reduced},{small:true,face,tilt:tilt+.1*hop+side*(w*.123+reach*.23),earR:snug*.5+w*.16,earL:snug*.4+w*.25,
   scaleX:1-.038*hop+.046*sit,scaleY:1+.051*hop-.059*sit,
-  look:w*side,lookY:-.49*hop+.23*snug});
- cat(c,level.cat,190+2.7*hang+side*w*6,head+5*w,74,pose);
+  look:(w+reveal)*side,lookY:-.49*hop+.23*snug+.85*reveal-.69*yawn});
+ const x0=190+2.7*hang+side*(w*6+reach*16),y0=head+5*w+10*reach-7*yawn;
+ cat(c,level.cat,x0,y0,74,pose);
  const raise=3*hop+1.1*hang+5*w-3*sit;
- c.drawImage(fg,0,-raise,W,H);
+ const hint=marked&&age>3?(reduced?.18:.24*pulse(t,1.14,2.56)):0;
+ if(hint>.015)corner(c,fg,raise,v===1?1:-1,hint);
+ else if(reveal>.015)corner(c,fg,raise,side,reveal);
+ else c.drawImage(fg,0,-raise,W,H);
+ const offer=smooth((t-2.28)/.48);
+ const nuzzle=reduced?.9:pulse((t+4.4)%6.9,4.9,6.8);
+ const friendX=298-nuzzle*6,friendY=173+12*(1-smooth(t/.6))+2*hang;
  if(!win){
-  const roll=smooth(t/.81);
+  const roll=smooth(t/.81),bx=60+54*(1-roll)+6*hang,by=189+Math.sin(hang)*2;
+  const tilt=pose.tilt,co=Math.cos(tilt),si=Math.sin(tilt);
+  const dx=1.48*4*pose.look*pose.scaleX,dy=1.48*(4+3*pose.lookY)*pose.scaleY;
+  looseEnd(c,t,bx,by,x0+dx*co-dy*si,y0+74*(pose.dy||0)+dx*si+dy*co,tilt,friendX-22,friendY+8);
   draw(c,'M91 210C54 192 51 223 24 209C1 197 37 183 30 203Q28 211 15 217',null,'#bf5e4c',2.4);
-  yarn(c,60+54*(1-roll)+6*hang,189+Math.sin(hang)*2,23,(1-roll)*3+.24*hang)
+  yarn(c,bx,by,23,(1-roll)*3+.24*hang)
  }
  for(const d of [-1,1]){
   const periodic=reduced?0:pulse((t+i*.015)%7.7,5.25,6.75);
   const wave=(v===1?-1:1)===d;
-  const lift=unit(Math.max(wave||v===2&&win?greet:greet*.17,side===d?w:w*.23,wave?periodic*.78:0));
-  const x=190+d*(35+lift*(17+6*Math.sin(14*t)));
-  const y=151-raise-31*lift+7*(1-pop);
-  circ(c,190+d*35,158-raise,16,'#5d2c4d37',null,0,6-4*lift);
+  const cover=d===side?reach:0;
+  const lift=unit(Math.max(wave||v===2&&win?greet:greet*.17,side===d?w:w*.23,wave?periodic*.78:0))*(1-cover);
+  const x=190+d*(35+lift*(17+6*Math.sin(14*t))+29*cover);
+  const y=151-raise-31*lift+7*(1-pop)+30*cover-39*cover*(1-cover);
+  circ(c,190+d*(35+29*cover),158-raise+30*cover,16,'#5d2c4d37',null,0,6-4*lift);
   paw(c,i,x,y,17.5,d,lift)
  }
  if(!win){
-  const nuzzle=reduced?.9:pulse((t+4.4)%6.9,4.9,6.8);
-  const dy=12*(1-smooth(t/.6))+2*hang;
   circ(c,299,202,35,'#7a36532f',null,0,5);
-  cat(c,(level.cat+3)%7,298-nuzzle*6,173+dy,34,{angle:-.14-.12*nuzzle,face:nuzzle>.2?'purr':'gentle',earL:nuzzle*.4,tail:hang*.24})
+  cat(c,(level.cat+3)%7,friendX,friendY,34,{angle:-.14-.12*nuzzle,face:nuzzle>.2?'purr':'gentle',earL:nuzzle*.4,tail:hang*.24,reachL:offer});
+  if(offer>0&&offer<1)glint(c,friendX-42,friendY-6,7*Math.sin(offer*PI),'#fff4bf')
  }
  if(win&&o.hard)glint(c,181,173-raise,(.5+.5*Math.sin(t*3.3))*10,'#fffdeb');
- if(age<1.6){
+ if(secret&&age<1.5){
+  const x=190+side*82;
+  glint(c,x,177-raise,10*pulse(age,.02,.66),'#fff7c7');
+  glint(c,x-side*12,170-raise,7*pulse(age,.18,.82),'#fff7c7')
+ }else if(!secret&&age<1.6){
   c.save();c.globalAlpha=unit((1.6-age)*3.7);
   const x=190+side*(83+Math.sin(age*6)*5);
   heart(c,x,93-41*age,4+10*smooth(age*3.2),'#ff7a81','#fff5d9',1.8);
@@ -280,12 +345,13 @@ function mount(canvas,o){
  skyline(sheet(bg,density),o,variant);
  quilt(sheet(fg,density),o);
  const begin=performance.now();
- let raf=0,last=-1,petAt=-10,side=1;
+ const marked=o.win&&!o.hard&&(o.rank||variant===0);
+ let raf=0,last=-1,petAt=-10,side=1,secret=false;
  function paint(ms){
   if(!o.reduced)raf=requestAnimationFrame(paint);
   const t=(ms-begin)*.001;
   const age=t-petAt;
-  if(last>=0&&t-last<(t<2||age<2?.026:.045))return;
+  if(last>=0&&t-last<(t<2.8||age<2.25?.026:.045))return;
   last=t;
   // A static, complete composition for reduced motion. Petting still gives
   // a single change of facial expression and an optional purr.
@@ -293,12 +359,20 @@ function mount(canvas,o){
   c.drawImage(bg,0,0,W,H);
   sparkle(c,time,variant,o.win);
   if(!o.reduced)shower(c,t-.15,o.win,variant);
-  animateKitten(c,o,variant,time,age,side,fg)
+  animateKitten(c,o,variant,time,o.reduced&&secret?.65:age,side,fg,secret,marked)
  }
- function pet(){
+ function pet(e={}){
   const now=performance.now(),t=(now-begin)*.001;
-  if(t-petAt<.65)return;
-  side*=-1;petAt=t;
+  if(t-petAt<(secret&&!o.reduced?2.2:.65))return;
+  side*=-1;petAt=t;secret=false;
+  if(marked){
+   const b=canvas.getBoundingClientRect?.();
+   if(b&&b.width&&b.height){
+    const x=(e.clientX-b.left)*W/b.width-W/2,y=(e.clientY-b.top)*H/b.height;
+    if(Math.abs(x)>51&&Math.abs(x)<111&&y>166&&y<231){secret=true;side=Math.sign(x)}
+   }
+   if(e.detail===0)secret=true
+  }
   if(o.reduced){last=-1;paint(now)}
   o.onPet()
  }
