@@ -53,6 +53,9 @@ function create(opt,nodes){
  const gardens=nodes.map(n=>street(n.join,n.yard,n.garden));
  const homes=districts.map(({first,size})=>Array.from({length:size},(_,i)=>first+i).filter(i=>album[i]));
  const actors=[],visible=[],pairs=[];
+ // List each walker in the bands within greeting distance. Filling them
+ // in actor order keeps the same first neighbour and choice of playmate.
+ const bands=new Map(),reach=63,band=y=>Math.floor(y/(2*reach));
  let prev=null,time=0;
  const spot=(i,side)=>[nodes[i].yard[0]+side*21+random(-4,4),nodes[i].yard[1]+random(-7,9)];
  const setCat=(a,id)=>{
@@ -212,23 +215,33 @@ function create(opt,nodes){
     p.a.pair=p.b.pair=null;pairs.splice(i,1)
    }
   }
-  for(const a of actors){
+  for(const row of bands.values())row.length=0;
+  for(let i=0;i<actors.length;i++){
+   const a=actors[i];
    const attention=cursor&&!a.room?unit(1.28-hypot(cursor.x-a.x,cursor.y-a.y+17)/96):0;
    a.attention=mix(a.attention,attention,1-Math.exp(-dt*12));
    if(!a.pair)advance(a,dt);
    if(!a.route||a.pair)a.walk=max(0,a.walk-dt*7);
-   a.dx=a.dy=0;a.ear=max(0,a.ear-dt*1.35);a.near=null
+   a.dx=a.dy=0;a.ear=max(0,a.ear-dt*1.35);a.near=null;
+   if(a.alpha<.5)continue;
+   const last=band(a.y+reach);
+   for(let k=band(a.y-reach);k<=last;k++){
+    let row=bands.get(k);
+    if(!row){row=[];bands.set(k,row)}
+    row.push(i)
+   }
   }
   // Encounters are caused by proximity, independent of scrolling. Walkers
   // who do not stop to play give each other room at a crossing.
   for(let i=0;i<actors.length-1;i++){
    const a=actors[i];
    if(a.alpha<.5)continue;
-   for(let j=i+1;j<actors.length;j++){
+   for(const j of bands.get(band(a.y))){
+    if(j<=i)continue;
     const b=actors[j],x=b.x-a.x,y=b.y-a.y;
-    if(abs(y)>63||abs(x)>63||b.alpha<.5)continue;
+    if(abs(y)>reach||abs(x)>reach)continue;
     const d=hypot(x,y);
-    if(d>63)continue;
+    if(d>reach)continue;
     if(!a.near)a.near=b;
     if(!b.near)b.near=a;
     if(a.pair&&a.pair===b.pair)continue;

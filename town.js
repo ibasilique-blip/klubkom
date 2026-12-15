@@ -3,15 +3,30 @@ const Town=(()=>{
 const {box,circ,line,glint,sticker}=Art;
 const W=376,H=550,I='#182d40',S='#311e37',cream='#ffedbb',gold='#ffd063',rose='#ff8582';
 const {sin,cos,PI,max,min,abs}=Math,clamp=x=>max(0,min(1,x)),ease=x=>(x=clamp(x),x*x*(3-2*x));
-const LENGTH=587,adj=page=>(3-page)*LENGTH;
-const nodes=Array.from({length:12},(_,id)=>{
- const page=Math.floor(id/3),x=id%2?280:96,y=adj(page)+493-166*(id%3),side=id%2?-1:1;
- const offset=[17,23,18,21,25,16,19,24,20,18,23,18][id],jy=y+[52,48,53][id%3];
+// World units are half a source pixel. The twelve landmarks still use the
+// original coast, their own approach paths, the parks and roof lighting.
+const zones=[10,15,15,15],pitch=166,oldSpan=587;
+const spans=zones.map(n=>oldSpan+pitch*(n-3)),height=spans.reduce((a,b)=>a+b,0);
+const starts=spans.map((_,p)=>spans.slice(p+1).reduce((a,b)=>a+b,0));
+const adj=p=>starts[p],end=p=>starts[p]+spans[p];
+const districtAt=y=>y<starts[2]?3:y<starts[1]?2:y<starts[0]?1:0;
+const firstDoor=[0,10,25,40];
+const nodes=Streets.houses.map(h=>{
+ const {page,id,landmark}=h;
+ const lower=Streets.houses[id-1];
+ const inherit=landmark<0&&lower.landmark>=0&&lower.page===page?lower.landmark+1:landmark<0&&id===firstDoor[page]?page*3:landmark;
+ const side=inherit<0?((id+(id>=9?1:0))%2?-1:1):(inherit%2?-1:1);
+ const row=firstDoor[page]+zones[page]-id-1;
+ const count=Streets.houses.slice(firstDoor[page],id).filter(b=>b.landmark<0).length;
+ const x=188-side*92,y=adj(page)+161+pitch*row;
+ const offset=inherit>=0?[17,23,18,21,25,16,19,24,20,18,23,18][inherit]:14+(id*73%14);
+ const jy=y+(inherit>=0?[52,48,53][inherit%3]:48+(id*31%7));
  const door=[x,y-8],join=[188+side*offset,jy],yard=[188+side*97,y+5];
  const branch=[[x,jy-4],[x+36*side,jy]];
  const garden=[[join[0]+33*side,jy],[yard[0]-17*side,y+26]];
- return {id,page,x,y,side,door,join,yard,branch,garden}
+ return {...h,x,y,row,count,side,door,join,yard,branch,garden}
 });
+const icons=nodes.filter(n=>n.landmark>=0);
 // Interpolate x over the whole uphill walk. The same cubic control points
 // drive the paving, the centre line of each bridge and the residents' feet.
 function curve(a,handles,b,t){
@@ -22,7 +37,7 @@ for(const n of nodes)n.step=curve(n.door,n.branch,n.join,.55);
 const sidewalks=nodes.map(n=>'M'+n.door.join(' ')+'C'+[...n.branch,n.join].flat().join(' '));
 function spline(){
  // A clamped cubic spline gives matching slope and curvature even where
- // the intervals get longer at a stream. Solve for the twelve tangents.
+ // the intervals get longer at a stream. Solve for the street tangents.
  const x=i=>nodes[i].join[0],gap=i=>nodes[i].join[1]-nodes[i+1].join[1];
  const last=nodes.length-1,s=[0],u=[0];s[last]=0;
  for(let i=1;i<last;i++){
@@ -46,14 +61,90 @@ function focus(id){if(Number.isInteger(id)&&nodes[id])locate?.(nodes[id])}
 // The artist's camera is orthographic. The miniature extends beyond both
 // ends of the journey and has 322 points of real coastline on either side.
 // The renderer, walking splines, hit areas and postcard crop share map units.
-const embeddedMap=null;
 const atlas=typeof Image==='undefined'?null:new Image();
-if(atlas)atlas.src=embeddedMap||'map.webp?v=9';
+if(atlas)atlas.src='map.webp?v=9';
 const ready=()=>!!atlas&&atlas.complete!==false&&(atlas.naturalWidth||atlas.width)>0;
+// The artwork spans 19,556 source pixels vertically. Retain full-size
+// images only around the viewport. A small overview covers fast flights
+// and uncached visits. All images share world coordinates to the half pixel.
+const band=400,bleed=146,total=height+2*bleed,stripCount=Math.ceil(total/band);
+const decoded=pic=>!!pic&&pic.complete!==false&&(pic.naturalWidth||pic.width)>0;
+function sheet(name,notify){
+ if(typeof Image==='undefined')return null;
+ const pic=new Image();
+ pic.decoding='async';
+ if(notify)pic.onload=notify;
+ pic.src=name+'.webp?v=13';
+ return pic
+}
+const overview=sheet('bay');
 function afterLoad(fn){
- if(!ready()&&atlas?.addEventListener)atlas.addEventListener('load',fn,{once:true});
+ if(ready())return ()=>{};
+ atlas?.addEventListener?.('load',fn,{once:true});
  return ()=>atlas?.removeEventListener?.('load',fn)
 }
+function seascape(c,margin,width,top,h,detail){
+ const edge=min(margin,322),bottom=top+h;
+ if(top< -bleed||bottom>height+bleed||margin>322){
+  c.fillStyle='#479ea9';c.fillRect(-margin,top,width,h)
+ }
+ const first=max(0,Math.floor((top+bleed)/band));
+ const last=min(stripCount-1,Math.ceil((bottom+bleed)/band)-1);
+ let simple=false;
+ for(let i=first;i<=last;i++){
+  const a=i*band-bleed,y=max(top,a),b=min(bottom,a+band,height+bleed);
+  const img=detail?.(i);
+  const sharp=decoded(img),pic=sharp?img:overview;
+  if(!decoded(pic)){
+   if(!simple){
+    c.save();c.beginPath();c.rect(-margin,top,width,h);c.clip();
+    fallback(c,margin,width,top,h);c.restore();simple=true;i=first-1
+   }
+   continue
+  }
+  const u=sharp?2:pic.width/1020,v=sharp?2:pic.height/total;
+  const start=(sharp?y-a:y+bleed)*v,hh=(b-y)*v;
+  c.drawImage(pic,(322-edge)*u,start,(376+2*edge)*u,hh,-edge,y,376+2*edge,b-y);
+  for(let j=322;j<margin;j+=48){
+   c.drawImage(pic,0,start,48*u,hh,-j-48,y,48,b-y);
+   c.drawImage(pic,972*u,start,48*u,hh,W+j,y,48,b-y)
+  }
+ }
+}
+function scenery(width,h,margin,density,refresh){
+ const pool=new Map();
+ const fetchBand=i=>{
+  if(i<0||i>=stripCount)return;
+  if(!pool.has(i))pool.set(i,sheet('coast'+i,refresh));
+  return pool.get(i)
+ };
+ const bounds=top=>[Math.max(0,Math.floor((top+bleed)/band)),
+   Math.min(stripCount-1,Math.ceil((top+bleed+h)/band)-1)];
+ function prepare(top){
+  const [lo,hi]=bounds(top);
+  for(let i=lo;i<=hi;i++)fetchBand(i)
+ }
+ function paint(c,top,destination){
+  // On a long jump only request the destination, not every district
+  // that passes under the camera in less than a second.
+  const jumping=destination!=null&&abs(destination-top)>h;
+  if(jumping)prepare(destination);
+  const [lo,hi]=bounds(jumping?destination:top);
+  seascape(c,margin,width,top,h,jumping?i=>pool.get(i):fetchBand);
+  if(!jumping){fetchBand(lo-1);fetchBand(hi+1)}
+  for(const [i,img] of pool)if(i<lo-1||i>hi+1){
+   if(img)img.onload=null;
+   pool.delete(i)
+  }
+ }
+ function dispose(){
+  for(const img of pool.values())if(img)img.onload=null;
+  pool.clear();overview?.removeEventListener?.('load',refresh)
+ }
+ if(refresh&&!decoded(overview))overview?.addEventListener?.('load',refresh,{once:true});
+ return {paint,dispose,prepare}
+}
+
 // As the road climbs, jade and lemon give way to copper and indigo.
 // Blend the colours at the bridges. Shade only the scenery, so the
 // residents, signs, fog and animated lights keep their original colours.
@@ -64,10 +155,10 @@ const light=[
 function daylight(c,x,y,w,h){
  c.save();
  c.globalCompositeOperation='overlay';
- const wash=c.createLinearGradient(0,0,0,LENGTH*4);
+ const wash=c.createLinearGradient(0,0,0,height);
  for(let p=3;p>=0;p--){
-  const a=(3-p)*.25;
-  wash.addColorStop(a+.034,light[p][0]);wash.addColorStop(a+.216,light[p][0])
+  const a=adj(p)/height;
+  wash.addColorStop(a+80/height,light[p][0]);wash.addColorStop(a+(spans[p]-80)/height,light[p][0])
  }
  c.fillStyle=wash;c.fillRect(x,y,w,h);
  c.globalCompositeOperation='multiply';
@@ -93,58 +184,17 @@ function daylight(c,x,y,w,h){
  }
  c.restore()
 }
-// Keep a rolling set of strips just tall enough for the visible area.
-// A stationary camera only copies pixels, never reruns the blend passes.
-function scenery(width,height,margin,density){
- const size=156,slots=Math.ceil(height/size)+1,tiles=[];
- let cache=!!document.createElement;
- function paint(c,top){
-  if(!ready()||!cache){seascape(c,margin,width,top,height);return}
-  c.save();c.setTransform(1,0,0,1,0,0);
-  for(let i=Math.floor(top/size);i*size<top+height;i++){
-   const y=i*size,k=(i+slots)%slots;
-   if(!tiles[k]){
-    const el=document.createElement('canvas');
-    el.width=width*density;el.height=size*density;
-    const ctx=el.getContext('2d',{alpha:false});
-    // Under canvas memory pressure keep the original map interactive.
-    if(!ctx){dispose();c.restore();seascape(c,margin,width,top,height);return}
-    tiles[k]={el,ctx}
-   }
-   const tile=tiles[k];
-   if(tile.y!==y){
-    const ctx=tile.ctx;
-    ctx.setTransform(density,0,0,density,margin*density,-y*density);
-    seascape(ctx,margin,width,y,size);
-    daylight(ctx,-margin,y,width,size);
-    // Mix in the unlit painting once, after all overlay and glow passes.
-    // Only newly exposed strips pay for this, never a stationary frame.
-    ctx.save();ctx.globalAlpha=.5;
-    seascape(ctx,margin,width,y,size);ctx.restore();
-    tile.y=y
-   }
-   c.drawImage(tile.el,0,(y-top)*density)
-  }
-  c.restore()
- }
- function dispose(){
-  cache=false;
-  for(const t of tiles)if(t)t.el.width=t.el.height=1;
-  tiles.length=0
- }
- return {paint,dispose}
-}
-
 function paintView(c,id,banner){
- const n=nodes[id],width=banner?376:336,height=banner?106:157;
+ const n=icons[id],width=banner?376:336,height=banner?106:157;
  const scale=banner?.88:1.04,left=n.x-n.side*8-(banner?78:74)/scale,top=n.y-(banner?99:132)/scale;
  c.save();
  c.beginPath();c.rect(0,0,width,height);c.clip();
  if(ready()){
   c.scale(scale,scale);c.translate(-left,-top);
-  c.drawImage(atlas,-322,-146,1020,2640);
+  const oldY=(3-n.page)*oldSpan+493-(n.landmark%3)*pitch;
+  c.drawImage(atlas,-322,n.y-oldY-146,1020,2640);
   daylight(c,left,top,width/scale,height/scale);
-  c.globalAlpha*=.5;c.drawImage(atlas,-322,-146,1020,2640)
+  c.globalAlpha*=.5;c.drawImage(atlas,-322,n.y-oldY-146,1020,2640)
  }
  c.restore();
  const g=c.createLinearGradient(5,0,width,0);
@@ -169,30 +219,14 @@ function fallback(c,margin,width,top,height){
   box(c,x-9,y-35,18,28,7,'#875946')
  }
 }
-function seascape(c,margin,width,top,height){
- if(!ready()){fallback(c,margin,width,top,height);return}
- const edge=min(margin,322),y=max(-146,top),end=min(2494,top+height);
- if(margin>322||top<y||end<top+height){
-  c.fillStyle='#479ea9';
-  if(end<=y){c.fillRect(-margin,top,width,height);return}
-  if(top<y)c.fillRect(-margin,top,width,y-top);
-  if(end<top+height)c.fillRect(-margin,end,width,top+height-end);
-  // Continue from a strip of open sea on wide desktop displays.
-  for(let i=322;i<margin;i+=28){
-   c.drawImage(atlas,0,(y+146)*2,56,(end-y)*2,-i-28,y,28,end-y);
-   c.drawImage(atlas,1984,(y+146)*2,56,(end-y)*2,W+i,y,28,end-y)
-  }
- }
- c.drawImage(atlas,(322-edge)*2,(y+146)*2,(W+2*edge)*2,(end-y)*2,-edge,y,W+2*edge,end-y)
-}
 function plaque(c,d,crowd,n){
  const {name,open,current}=d;
- const houses=d.housesCount>0&&Number.isInteger(d.housesDone);
- const done=houses?d.housesDone:d.done,size=houses?d.housesCount:d.size;
+ const done=d.done,size=d.limit;
  const full=done===size;
  c.save();c.font='700 13px Round,sans-serif';
  const nameWidth=c.measureText(name).width,sz=min(13.4,13*111/max(1,nameWidth));
- const w=Math.ceil(nameWidth*sz/13+(open?houses?62:52:35)),left=-w/2;
+ const badge=full?24:done>=10||size>=10?43:32;
+ const w=Math.ceil(nameWidth*sz/13+(open?badge+21:35)),left=-w/2;
  const covered=crowd.overlap?.(n.x,n.y+15,w/2)||0;
  c.globalAlpha*=1-.82*covered;
  const ink=open?'#402b33':'#36484a';
@@ -204,15 +238,14 @@ function plaque(c,d,crowd,n){
   circ(c,k,-4,3.05,null,ink,1.55,3.65);box(c,k-4.6,-3.65,9.2,7.35,2,ink);
   circ(c,k,0,1,'#ffe9bd')
  }else{
-  const x=w/2-20;
-  box(c,x-(houses?26:16),-10,houses?43:33,17,7,full?'#317269':current?'#833d29':'#67453e');
-  if(houses){
-   c.save();c.translate(x-18,-1.5);
-   Art.draw(c,'M-5 0L-1 -4Q0 -5 1 -4L5 0H4V4H1V1H-1V4H-4V0Z','#ffe6af');c.restore()
-  }
-  sticker(c,done+'/'+size,x+.5,-.7,11.6,'#fff5d8','',0,'center',.025);
+  const x=(w-badge)/2-4;
+  box(c,x-badge/2,-10,badge,17,7,full?'#317269':current?'#833d29':'#67453e');
+  if(full){
+   c.save();c.translate(x,-1.5);c.lineCap=c.lineJoin='round';
+   Art.draw(c,'M-5 0 L-1 4 L6 -4',null,'#edffdd',2.35);c.restore()
+  }else sticker(c,done+'/'+size,x,-.7,11.6,'#fff5d8','',0,'center',.025);
  }
- sticker(c,name,open?houses?-19:-14:6,-.7,sz,ink,'',0,'center',.024);
+ sticker(c,name,open?-badge/2+2:6,-.7,sz,ink,'',0,'center',.024);
  c.restore()
 }
 function lum(c,x,y,r,alpha){
@@ -254,9 +287,18 @@ function streetLife(c,n,d,t){
  const phase=t*.87+n.id*2.6;
  if(d.open){
   lum(c,0,-28,19,.19+.055*sin(phase));
-  if(n.id===2)lighthouse(c,t);
-  if(n.id===0||n.id===1||n.id===6||n.id===9){
-   const x=(n.id===6?24:n.id===9?28:26)*n.side,y=n.id===6?-101:n.id===9?-105:-110;
+  if(n.landmark===2)lighthouse(c,t);
+  if(n.id===3){
+   for(let k=0;k<4;k++){
+    const u=(t*.219+k*.25)%1,x=13*cos(t*1.1+k)+12*u,y=-79-44*u;
+    c.save();c.globalAlpha=sin(u*PI)*.77;circ(c,x,y,2.5+k,'#93f4ff83','#e3ffff',.96);
+    circ(c,x-1,y-1.1,.97,'#ffffff');c.restore()
+   }
+  }
+  if(n.id===8||n.id===51)lum(c,0,-71,42,.26+.1*sin(phase*2));
+  if([0,1,6,9].includes(n.landmark)||[2,4,12].includes(n.id)){
+   const x=n.landmark<0?n.id===12?0:31:(n.landmark===6?24:n.landmark===9?28:26)*n.side;
+   const y=n.landmark<0?-85:n.landmark===6?-101:n.landmark===9?-105:-110;
    for(let i=0;i<4;i++){
     const u=(t*.196+i*.25+n.id*.37)%1;
     c.save();c.globalAlpha=.44*sin(PI*u);
@@ -278,14 +320,13 @@ function streetLife(c,n,d,t){
  c.restore()
 }
 function water(x,y){
- const b=(y%LENGTH+LENGTH)%LENGTH;
- return y<40||y>=2318||x<-102||x>478||min(b,LENGTH-b)<20&&abs(x-188)>27
+ return y<40||y>=height-30||x<-102||x>478||starts.some(v=>abs(y-v)<20&&abs(x-188)>27)
 }
 function tide(c,top,height,width,margin,t){
  c.save();
  const low=top+height;
  for(let bank=0;bank<=4;bank++){
-  const y=bank*LENGTH;
+  const y=bank===4?end(0):adj(3-bank);
   if(y<top-170||y>low+170)continue;
   for(let j=0;j<width/16;j++){
    const x=-margin+(j*73.5+bank*46.2)%width;
@@ -305,19 +346,19 @@ function air(width,margin,height,reduced){
  const motes=[],leaves=[],visitors=[],flock=[];
  let seed=1469;
  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- const total=4*LENGTH,span=width+60;
+ const total=end(0),span=width+60;
  const wind=t=>sin(t*.65)+.44*sin(t*1.91)+.18*cos(t*2.74);
  const scale=min(2.2,width/W);
  const pollen=['#ffdb89','#fff5ac','#ffb887','#cef5ff'];
  const petals=[['#a3dfb9','#fac99d'],['#e7ee88','#ffc1a7'],['#feb578','#ff97ad'],['#b1c9ff','#ffccf3']];
  const paint=[['#ffd679','#fe9075','#693953'],['#ffaba2','#ef6d84','#733456'],['#8fe6d9','#59a0c6','#323267'],['#ecd4ff','#ac8fe6','#412f77']];
  for(let q=0;q<4;q++){
-  const y=adj(q);
-  for(let j=0;j<28*scale;j++)motes.push({q,x:rnd()*width-margin,y:y+16+rnd()*555,k:rnd()*6.28,r:rnd()**2*1.43+.58,s:.42+rnd()*.73});
-  for(let j=0;j<7*scale;j++)leaves.push({q,x:rnd()*width-margin,y:y+42+rnd()*493,k:rnd()*6.28,r:rnd()*2.3+3.4,s:.55+rnd()*.78});
-  for(let i=0;i<2+Math.min(4,Math.floor(margin/165));i++){
-   const node=nodes[3*q+((i+q)%3)];
-   const x=i<2?node.yard[0]+node.side*17:i%2?-margin*rnd():W+margin*rnd();
+  const y=adj(q),ratio=spans[q]/oldSpan;
+  for(let j=0;j<28*scale*ratio;j++)motes.push({q,x:rnd()*width-margin,y:y+16+rnd()*(spans[q]-32),k:rnd()*6.28,r:rnd()**2*1.43+.58,s:.42+rnd()*.73});
+  for(let j=0;j<7*scale*ratio;j++)leaves.push({q,x:rnd()*width-margin,y:y+42+rnd()*(spans[q]-94),k:rnd()*6.28,r:rnd()*2.3+3.4,s:.55+rnd()*.78});
+  for(let i=0;i<zones[q]+Math.min(4,Math.floor(margin/165));i++){
+   const node=nodes[firstDoor[q]+((i+q)%zones[q])];
+   const x=i<zones[q]?node.yard[0]+node.side*17:i%2?-margin*rnd():W+margin*rnd();
    visitors.push({x,y:node.y-42,q,i:(i+q*2)%4,s:.78+rnd()*.31,k:rnd()*6.28})
   }
  }
@@ -340,7 +381,7 @@ function air(width,margin,height,reduced){
   // A tap on a lawn startles a handful of butterflies. After this,
   // let the grass settle so repeated taps do not cover the houses.
   if(flock.length&&t-flock[flock.length-1].start<.72)return false;
-  const q=3-Math.floor(y/LENGTH);
+  const q=districtAt(y);
   for(let j=0;j<3;j++)flock.push({x,y,start:t+j*.085,i:(q+j)%4,dir:j-1});
   return true
  }
@@ -401,10 +442,13 @@ const mist=typeof Image==='undefined'?null:new Image();
 if(mist)mist.src='clouds.webp?v=10';
 const wispsReady=()=>!!mist&&mist.complete!==false&&(mist.naturalWidth||mist.width)===1500;
 const zoneTitles=['Гавань','Холмы','Центр','Высоты'];
-const tagY=316;
+const locks=Streets.names.map((_,loc)=>{
+ const street=nodes.filter(n=>n.loc===loc);
+ return {id:street[0].id,page:street[0].page,y:street[street.length>>1].y-27}
+});
 const skies=['','#9cc4d8','#c7b6cd','#8a98c6'];
 const lifted=new WeakMap();
-function skyTag(c,page,unlockAfter){
+function skyTag(c,page,unlockAfter,title){
  const ink='#493139',text='Откроется после уровня '+(unlockAfter??100+(page-1)*300);
  c.font='700 13px Round,sans-serif';
  const size=min(13,13*245/max(1,c.measureText(text).width)),w=max(207,32+Math.round(c.measureText(text).width*size/13));
@@ -413,9 +457,9 @@ function skyTag(c,page,unlockAfter){
  box(c,left,-31,w,61,20,'#965a41');
  box(c,left,-34,w,60,20,Art.grad(c,-34,26,'#fff7de','#ffe9be'),'#fffce4',1.8);
  c.save();c.setLineDash([3,3]);box(c,left+4,-30,w-8,52,16,null,'#b8784c95',.85);c.restore();
- sticker(c,zoneTitles[page],0,-10,18.5,ink);
+ sticker(c,title,0,-10,18.5,ink);
  sticker(c,text,0,9,size,ink);
- const dx=12+c.measureText(zoneTitles[page]).width*.715;
+ const dx=12+c.measureText(title).width*.715;
  glint(c,dx,-11,4.5,'#db8951');glint(c,-dx,-11,4.5,'#db8951');
  // A brass cat padlock, fastened into the edge of the fabric.
  c.translate(0,-36);
@@ -433,7 +477,7 @@ function skyTag(c,page,unlockAfter){
 }
 function fog(opt,margin){
  const {districts,album,reduced}=opt;
- const hidden=zoneTitles.map((_,p)=>p>0&&districts.slice(3*p,3*p+3).every(d=>!d.open));
+ const hidden=zoneTitles.map((_,p)=>p>0&&districts.slice(firstDoor[p],firstDoor[p]+zones[p]).every(d=>!d.open));
  // Only part the clouds once, on the first visit after a district opens.
  // Keep no player data here. The key only lasts as long as this session.
  const old=album&&lifted.get(album);
@@ -453,7 +497,7 @@ function fog(opt,margin){
    if(x-w>W+min(margin,spread)+10||x+w<-min(margin,spread)-10)return;
    banks.push({x,y:y+start,s,w,opacity,key,id})
   };
-  for(let row=0;row<6;row++){
+  for(let row=0;row<Math.ceil(spans[page]/94);row++){
    const y=59+row*94;
    for(let j=-2;j<=3;j++){
     const x=90+193*j-89*(row%2)+rnd()*54-27;
@@ -467,17 +511,17 @@ function fog(opt,margin){
  function paint(c,t,top,height,opacity){
   const end=top+height;
   for(const {start,page,banks} of layers){
-   if(!pending[page]||end<start-60||top>start+LENGTH+60)continue;
+   if(!pending[page]||end<start-60||top>start+spans[page]+60)continue;
    if(waiting[page]){
-    if(starts[page]===undefined&&end>start+84&&top<start+LENGTH-84)starts[page]=t;
+    if(starts[page]===undefined&&end>start+84&&top<start+spans[page]-84)starts[page]=t;
     progress[page]=starts[page]===undefined?0:ease((t-starts[page])/1.43);
     if(progress[page]===1){pending[page]=false;continue}
    }
    const u=progress[page],wash=skies[page];
    c.save();c.globalAlpha=1-u;
-   c.save();c.translate(W/2,start+LENGTH*.5);c.scale(1,.704);
+   c.save();c.translate(W/2,start+spans[page]*.5);c.scale(1,(spans[page]+86)/848);
    const g=c.createRadialGradient(0,0,0,0,0,W/2+spread);
-   g.addColorStop(0,wash+'f0');g.addColorStop(.8,wash+'eb');
+   g.addColorStop(0,wash+'67');g.addColorStop(.8,wash+'88');
    g.addColorStop(.92,wash+'b1');g.addColorStop(1,wash+'00');
    c.fillStyle=g;c.fillRect(-W/2-spread,-424,W+2*spread,848);
    c.restore();
@@ -485,7 +529,7 @@ function fog(opt,margin){
    for(const {x,y,s,w,id,key,opacity:a} of banks){
     if(end<y-62*s||top>y+58*s)continue;
     const dx=sin(t*.17+key)*8+u*(x<188?-1:1)*(90+78*s),dy=cos(t*.35+key)*2.2;
-    c.globalAlpha=a*(1-u);
+    c.globalAlpha=a*(1-u)*.73;
     if(loaded)c.drawImage(mist,id*250,(page-1)*130,250,130,x+dx-w,y+dy-s*55.5,2*w,104*s);
     else{
      // Keep the map legible while the cloud atlas decodes or on a failed download.
@@ -497,10 +541,11 @@ function fog(opt,margin){
    }
    c.restore();
    if(!opacity||!hidden[page])continue;
-   const y=start+tagY;
-   if(end<y-68||top>y+36)continue;
-   c.save();c.globalAlpha=opacity;c.translate(W/2,y);
-   skyTag(c,page,districts[page*3].unlockAfter);c.restore()
+   for(const {id,y,page:p} of locks){
+    if(p!==page||end<y-68||top>y+36)continue;
+    c.save();c.globalAlpha=opacity;c.translate(W/2,y);
+    skyTag(c,page,districts[id].unlockAfter,districts[id].location||zoneTitles[page]);c.restore()
+   }
   }
  }
  return {paint,hidden,progress}
@@ -512,7 +557,7 @@ function mount(el,opt){
  const {reduced}=opt,ctx=el.getContext('2d',{alpha:false});
  const margin=Math.max(0,Math.round(opt.margin||0)),width=W+2*margin;
  const H=min(990,max(270,Math.round(Number(opt.height)||550)));
- const above=opt.above||0,below=opt.below||0,START=above?-above:0,END=4*LENGTH-H+below;
+ const above=opt.above||0,below=opt.below||0,START=above?-above:0,END=height-H+below;
  const bound=y=>max(START,min(END,y));
  const clouds=fog(opt,margin);
  const visible=max(1,H-above-below),middle=above+visible/2;
@@ -520,24 +565,24 @@ function mount(el,opt){
  // The house extends 131 units above its door and the sign 36 below.
  // On a short landscape screen favour the door and the tappable sign.
  const anchor=n=>n.y-min(47,max(0,visible/2-39));
- const target=n=>bound((clouds.hidden[n.page]?adj(n.page)+tagY-13:anchor(n))-middle);
+ const target=n=>bound((clouds.hidden[n.page]?locks[n.loc].y-13:anchor(n))-middle);
  function homeView(page){
   if(active?.page===page)return target(active);
-  if(clouds.hidden[page])return target(nodes[page*3]);
-  return bound(adj(page)+LENGTH*.5-middle)
+  if(clouds.hidden[page])return target(nodes[firstDoor[page]]);
+  return bound(adj(page)+spans[page]*.5-middle)
  }
  const density=min(2,max(1,Math.round(opt.density||(typeof devicePixelRatio==='number'?devicePixelRatio:2))));
  el.width=width*density;el.height=H*density;
  ctx.lineJoin=ctx.lineCap='round';
  const settle=v=>Math.round(bound(v)*density)/density;
- let view=settle(Number.isFinite(opt.view)?opt.view:homeView(opt.page||0));
+ let view=settle(Number.isFinite(opt.view)?opt.view:nodes[opt.focused]?target(nodes[opt.focused]):homeView(opt.page||0));
  // A tall screen can put two houses at the same end stop. Remember
  // which one was chosen until the next manual scroll.
  let pinned=nodes[opt.focused]||active,nearest=-1,direction=0;
  if(pinned&&abs(view-target(pinned))>1)pinned=null;
  let current=opt.page,aim=null,glide=0,action=null,cursor=null;
  let t=0,last=0,frame=0,ended=false,dirty=true,announced=null;
- const land=scenery(width,H,margin,density);
+ const land=scenery(width,H,margin,density,()=>{if(!ended){dirty=true;request()}});
  const crowd=Residents.create(opt,nodes);
  const skyLife=air(width,margin,H,reduced);
  let opacity=opt.observing?0:1,showSigns=opacity;
@@ -546,7 +591,7 @@ function mount(el,opt){
   if(reduced)opacity=showSigns;
   dirty=true;request()
  };
- const districtAt=y=>3-max(0,min(3,Math.floor(y/LENGTH)));
+
  const unlisten=afterLoad(()=>{dirty=true;request()});
  const refont=()=>{if(!ended){dirty=true;request()}};
  if(!wispsReady())mist?.addEventListener?.('load',refont,{once:true});
@@ -590,10 +635,10 @@ function mount(el,opt){
  function paint(){
   const top=settle(view);
   ctx.setTransform(density,0,0,density,margin*density,-top*density);
-  land.paint(ctx,top);
+  land.paint(ctx,top,aim?.to);
   tide(ctx,top,H,width,margin,t);
   for(const n of nodes){
-   if(n.y<top-40||n.y>top+H+(n.id===2?192:158))continue;
+   if(n.y<top-40||n.y>top+H+(n.landmark===2?192:158))continue;
    streetLife(ctx,n,opt.districts[n.id],t)
   }
   skyLife.flit(ctx,t,top,cursor);
@@ -632,7 +677,10 @@ function mount(el,opt){
   const page=districtAt(q.y);
   if(clouds.progress[page]<.35&&!clouds.hidden[page])return;
   if(clouds.hidden[page]){
-   if(showSigns&&abs(q.x-W/2)<119&&abs(q.y-adj(page)-tagY+13)<46)return {fn:opt.onDistrict,id:page*3};
+   if(showSigns&&abs(q.x-W/2)<119){
+    const lock=locks.find(d=>d.page===page&&abs(q.y-d.y+13)<46);
+    if(lock)return {fn:opt.onDistrict,id:lock.id}
+   }
    return
   }
   const r=max(25,22*width/el.getBoundingClientRect().width);
@@ -655,7 +703,10 @@ function mount(el,opt){
   glide=0;pinned=n;announced=null;
   const to=bound(y),dist=abs(view-to);
   if(reduced||dist<2){aim=null;view=to;dirty=true}
-  else aim={from:view,to,at:0,span:.36+min(.65,dist/1860)};
+  else{
+   aim={from:view,to,at:0,span:.36+min(.65,dist/1860)};
+   land.prepare(to)
+  }
   request()
  }
  slide=p=>flyTo(homeView(p),active?.page===p?active:null);
@@ -757,5 +808,5 @@ function mount(el,opt){
 
  }
 }
-return {mount,move,focus,stop,vista,card,labels}
+return {mount,move,focus,stop,vista,card,labels,height}
 })();

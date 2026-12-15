@@ -37,47 +37,14 @@
  #returnHome{animation:tagIn .26s ease-out}
  @keyframes tagIn{from{opacity:.2;translate:0 6px}}
 }
-#paper.atlas .laneTitle{padding:13px 38px 11px;min-height:69px;display:grid;align-content:center}
-#paper.atlas .laneTitle h1{font-size:clamp(21px,5.75vw,24px);letter-spacing:-.4px;margin:0;line-height:1.12}
-#paper.atlas .laneTitle .eyebrow{font-size:13px;margin:3px 0 0;color:#7d4b40}
-.street{position:relative;margin-inline:-14px;overflow:hidden;isolation:isolate;container-type:inline-size}
-.street canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
-.street:after{content:'';position:absolute;inset:0;pointer-events:none;border-block:2px solid #874c5359;outline:1.5px dashed #fff3b875;outline-offset:-5px}
-.street .door {
- position:absolute;border:0;width:34%;border-radius:18%;background:none;
- transform:translate(-50%,-89%);touch-action:manipulation;
- display:flex;align-items:flex-end;justify-content:center;color:#492b36
-}
-.street .door span{
- display:inline-flex;align-items:center;gap:.24em;justify-content:center;
- border-radius:1em 1.25em 1.12em 1.06em;line-height:1;
- min-width:4.8em;min-height:1.85em;
- padding:.2em .46em;border:1.6px solid #803f42;
- box-shadow:0 2px #69324896,inset 0 1.5px #fff7df;
- font-size:13px;font-size:3.55cqw;white-space:nowrap;
- font-variant-numeric:tabular-nums;background:linear-gradient(#fffce0,#ffdf9e)
-}
-.street .door span .pic{width:1em;height:1em;stroke-width:3.2}
-.street .door .sewnLock{width:.84em;height:.7em;border-radius:.18em;margin:.3em .1em 0 0;background:#765145}
-.street .door .sewnLock:after{width:.42em;height:.56em;left:.085em;bottom:.37em;border:.14em solid #765145}
-.street .nextDoor span{background:linear-gradient(#ff8a50,#d63843);color:#fffcec;box-shadow:0 0 0 2px #fff7bf,0 4px #7f354c99,0 0 16px #ffe269;font-size:14px;font-size:3.85cqw;text-shadow:0 1px #652047}
-.street .sewn span{background:linear-gradient(#d6ffcc,#8edfbe);color:#234542}
-.street .closed span{background:linear-gradient(#fff5d8,#e9c28f)}
-.street .door:active span{scale:.96}
-#paper .laneStats{display:flex;gap:7px;align-items:center;justify-content:center;margin:12px auto 0;font-size:17px;line-height:1.12}
-.laneStats span{font-size:14px;color:#356361;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
-.laneStats .pic{width:17px;height:17px}
-#paper .laneNote{font-size:14px;margin:4px auto 0;line-height:1.2;color:#74463c}
-#paper.atlas .flat{font-size:14px;padding:7px 4px 3px}
 #paper .tenants{grid-template-columns:repeat(var(--cats),minmax(0,112px));justify-content:center;column-gap:4px;margin-top:15px}
 #paper[data-mode=house] .stops{margin-block:14px 17px}
 #paper[data-mode=house] .threadRank{font-size:clamp(10px,3vw,13px);white-space:nowrap}
 #paper[data-mode=house] .stops button:disabled{opacity:.69}
-@media(max-height:660px){
- #paper.atlas{max-width:min(400px,max(292px,55dvh))}
- #paper.atlas .laneTitle{min-height:64px;padding-block:10px}
- #paper.atlas .laneStats{margin-top:9px}
- #paper.atlas .flat{font-size:13px}
+#paper[data-mode=house] .actions{gap:4px}
+#paper[data-mode=house] .actions .flat{padding-inline:6px}
+@media(max-width:355px){
+ #paper[data-mode=house] .actions .flat{font-size:14px;padding-inline:4px}
 }
 /* Reserve the same space for a short and a two-line name, so changing
    the selected location never moves the player's thumb target. */
