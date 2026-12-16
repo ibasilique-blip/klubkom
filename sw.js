@@ -2,7 +2,7 @@
 // Keep each GitHub Pages project isolated on a shared host.
 const ROOT = self.registration.scope;
 const PREFIX = 'klubkom:' + ROOT + ':';
-const CACHE = PREFIX + 'v14-971587e83efd';
+const CACHE = PREFIX + 'v15-6d76510dbae2';
 const FILES = [
   "apple-touch-icon.png",
   "art.js?v=12",
@@ -114,7 +114,7 @@ const FILES = [
   "residents.js?v=13",
   "sky.webp?v=9",
   "soul.js?v=9",
-  "sound.js?v=14",
+  "sound.js?v=15",
   "streets.js?v=13",
   "tales.js?v=14",
   "thread.js?v=14",

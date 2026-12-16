@@ -7,10 +7,12 @@ const bank=null; // portable build embeds the same MP3s here
 const musicKeys=['harbour','hills','square','heights','basket','rest'];
 const stars=['starlight','starlight1','starlight2'];
 const remixed=new Set([...stars,'purr','purr1','purr2','sea']);
+// v14 32 kHz loops: [PCM seconds, seconds including MP3 padding].
+const loopSpans={purr:[9,9.036],purr1:[8.9,8.964],purr2:[7.33,7.38],sea:[22.5,22.536]};
 const loops=48,cache=new Map(),fetching=new Map(),activeSounds=new Set(),profiles=new Map(),lastTake={};
 const clamp=x=>Math.max(0,Math.min(1,x)),now=()=>ctx.currentTime;
 let ctx,out,fxBus,scoreBus,enabled=false,sleeping=false,watch,reported='',bound=false,waiting=false,blocked=false,stalled=false;
-let phrase=null,phraseId=0;
+let phrase=null,phraseId=0,cascade=0;
 let previousType,probe,attempt=0,epoch=0,request=0,queue=[],track,petting,seaBed,reply;
 let wantedSea=false,heat=0,petId=-1,sceneKey='basket',volume=.76,music=.56,effects=.75,origin=0,petPromise,seaPromise,scorePromise;
 let retryAt=0,missing=false;
@@ -77,7 +79,8 @@ function cleanup(v){
 }
 function stop(v,fade=0){
  if(!v||!activeSounds.has(v))return;
- if(active()&&fade>0){
+ // A release on a future source would still let its attack through.
+ if(active()&&fade>0&&(v.startAt==null||v.startAt<now())){
   glide(v.g.gain,0,fade);
   try{v.src.stop(now()+fade+.03)}catch{}
  }else{
@@ -85,9 +88,11 @@ function stop(v,fade=0){
  }
 }
 function glide(g,target,d){
- const t=now();
+ const t=now(),x=g.value;
  if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(t);
- else{const x=g.value;g.cancelScheduledValues(t);g.setValueAtTime(x,t)}
+ else g.cancelScheduledValues(t);
+ // WebKit can otherwise interpolate from a much earlier event and step at t.
+ g.setValueAtTime(x,t);
  g.linearRampToValueAtTime(target,t+d)
 }
 function source(buffer,bus=fxBus,rate=1,loop=false,p=null){
@@ -95,8 +100,10 @@ function source(buffer,bus=fxBus,rate=1,loop=false,p=null){
  src.buffer=buffer;src.loop=loop;src.playbackRate.value=rate;g.gain.value=0;
  let tail=src;
  if(p){
-  for(const [type,hz,db] of [['lowshelf',152,p.warmth],['highshelf',280,p.shade]]){
+  // Bring out the soft trill on small speakers without boosting the low rumble.
+  for(const [type,hz,db] of [['lowshelf',152,p.warmth],['peaking',285,2.3],['highshelf',280,p.shade]]){
    const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;f.gain.value=db;
+   if(type==='peaking')f.Q.value=.9;
    tail.connect(f);tail=f;v.filters.push(f)
   }
   v.id=p.id
@@ -176,6 +183,7 @@ function unlock(){
  try{
   if(stalled){
    stalled=false;ctx.onstatechange=null;
+   ++epoch;++request;queue=[];scorePromise=petPromise=seaPromise=null;
    for(const v of activeSounds)stop(v);
    track=petting=seaBed=reply=null;ctx.close().catch(()=>{});ctx=null
   }
@@ -197,10 +205,10 @@ function setEnabled(on){
  if(!enabled){silence();return publish()}
  return unlock()
 }
-function play(run,ms=790){
+function play(run,ms=790,preview=false){
  if(!enabled||!visible()||!Audio)return;
  if(active()){run();return}
- if(waiting&&queue.length<14)queue.push({run,until:Date.now()+ms})
+ if(waiting&&queue.length<14)queue.push({run,preview,until:Date.now()+ms})
 }
 function scene(key,level=1){
  const dest=typeof key==='number'?musicKeys[key]:key;
@@ -253,22 +261,25 @@ function variation(key){
 }
 function effect(name,gain=.45,rate=1,delay=0,preview=false){
  if(!preview&&!effects)return;
- const at=Date.now(),key=variation(name),stamp=epoch;
+ const at=Date.now(),key=variation(name),stamp=epoch,round=cascade;
  const melody=name.startsWith('combo'),ticket=melody?++phraseId:0;
+ const stale=()=>stamp!==epoch||(!preview&&(round!==cascade||!effects))||(melody&&ticket!==phraseId);
  play(()=>{
+  if(stale())return;
   if(name==='merge'&&active()){
    // Prepare the little answers without putting them on the critical path.
    for(let n=1;n<=4;n++)if(!cache.has('combo'+n))sample('combo'+n)
   }
   sample(key).then(b=>{
-   if(melody&&ticket!==phraseId)return;
    const age=(Date.now()-at)/1000;
-   if(!b||!active()||stamp!==epoch||age>(preview?3:.58)+delay||activeSounds.size>19)return;
+   if(!b||!active()||stale()||age>(preview?3:.58)+delay||activeSounds.size>19)return;
    const v=source(b,preview?out:fxBus,Math.min(2.6,Math.max(.5,rate)));
    if(melody){stop(phrase,.118);phrase=v}
-   v.g.gain.value=gain;v.src.start(now()+.005+Math.max(0,delay-age))
+   v.oneShot=!preview;v.startAt=now()+.005+Math.max(0,delay-age);
+   v.g.gain.value=stars.includes(key)?gain*.84:gain;
+   v.src.start(v.startAt)
   })
- },preview?2450:590)
+ },preview?2450:590,preview)
 }
 // Decode only the short samples expected in this level. Never start a
 // context here. A blocked browser must wait for a real user gesture.
@@ -290,19 +301,34 @@ function prepare(id){
  if(!cache.has(key))sample(key)
 }
 function purr(id=0,preview=false,victory=false){
- const p=profile(id),ticket=++request,stamp=epoch;
- // A cascade can still be ringing or waiting for its decode at the
- // finishing move. Let that tail fall away before the kitten answers.
- if(victory){++phraseId;stop(phrase,.145);phrase=null}
+ const p=profile(id),ticket=++request,stamp=epoch,at=Date.now();
+ if(victory){
+  // Includes contacts queued in this very frame and older, fading combos.
+  // 60 ms release + 30 ms stop margin fits inside the 108 ms breath.
+  ++cascade;++phraseId;phrase=null;
+  queue=queue.filter(q=>q.preview);
+  for(const v of activeSounds)if(v.oneShot)stop(v,.060);
+  if(reply?.oneShot)reply=null
+ }
  if(!effects&&!preview)return;
  play(()=>sample(p.key).then(b=>{
-  if(!b||!active()||stamp!==epoch||request!==ticket)return;
+  if(!b||!active()||stamp!==epoch||request!==ticket||(!preview&&!effects))return;
+  if(victory&&Date.now()-at>1500)return;
   stop(reply,.12);reply=source(b,preview?out:fxBus,p.rate,false,p);
   const a=reply.g.gain,t=now()+(victory?.108:.008),d=p.length;
+  reply.oneShot=!preview;reply.startAt=t;
   a.setValueAtTime(0,t);a.linearRampToValueAtTime(.74,t+p.attack);
   a.setValueAtTime(.74,t+d-.63);a.linearRampToValueAtTime(0,t+d);
   reply.src.start(t,p.offset*Math.max(0,b.duration-d*p.rate-.1));reply.src.stop(t+d+.03)
- }),1500)
+ }),1500,preview)
+}
+function startLoop(src,key,offset=0){
+ // Some decoders keep the 1105-sample lead-in. Leave gapless buffers alone.
+ const [length,padded]=loopSpans[key],duration=src.buffer.duration;
+ const trim=Math.abs(duration-padded)<.001;
+ const start=trim?1105/32000:0,span=trim?length:duration;
+ src.loopStart=start;src.loopEnd=start+span;
+ src.start(now(),start+offset*span)
 }
 function syncPet(){
  if(petting&&(!heat||petId!==petting.id)){stop(petting,.27);petting=null}
@@ -314,7 +340,7 @@ function syncPet(){
   sample(p.key).then(b=>{
    if(petPromise!==token)return;
    petPromise=null;if(!b||!active()||!heat||p.id!==petId||!effects)return;
-   petting=source(b,fxBus,p.rate,true,p);petting.src.start(now(),p.offset*b.duration);syncPet()
+   petting=source(b,fxBus,p.rate,true,p);startLoop(petting.src,p.key,p.offset);syncPet()
   });return
  }
  const target=.20+.68*Math.sqrt(heat);
@@ -335,7 +361,7 @@ function ambience(){
   seaPromise=null;if(!b||!active()||!wantedSea||!effects)return;
   seaBed=source(b,fxBus,1,true);
   // A far shoreline, behind the quietest breathing arrangement.
-  seaBed.src.start();glide(seaBed.g.gain,.145,2.2)
+  startLoop(seaBed.src,'sea');glide(seaBed.g.gain,.17,2.2)
  })
 }
 function sea(on){wantedSea=!!on&&enabled&&visible();ambience()}
