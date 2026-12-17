@@ -2,7 +2,11 @@
 // Keep each GitHub Pages project isolated on a shared host.
 const ROOT = self.registration.scope;
 const PREFIX = 'klubkom:' + ROOT + ':';
-const CACHE = PREFIX + 'v15-6d76510dbae2';
+const CACHE = PREFIX + 'v16-cinema';
+// These are independent of the app shell. Keep downloaded episodes when
+// the shell changes. Revisions have separate URLs and cannot be mixed.
+const FILMS = PREFIX + 'films';
+const FILM_PATH = /^films\/(?:0\d|1[0-3])(?:\.mp4|\.webp|-(?:fx|music)\.m4a)\?v=[1-9]\d*$/;
 const FILES = [
   "apple-touch-icon.png",
   "art.js?v=12",
@@ -53,8 +57,9 @@ const FILES = [
   "cards.js?v=9",
   "cast.js?v=14",
   "charms.js?v=10",
-  "cinema.css?v=14",
-  "cinema.js?v=14",
+  "cinema.css?v=16",
+  "cinema.js?v=16",
+  "film-index.js?v=16",
   "clouds.webp?v=10",
   "coast0.webp?v=13",
   "coast1.webp?v=13",
@@ -106,7 +111,6 @@ const FILES = [
   "manifest.webmanifest",
   "map.webp?v=9",
   "nunito.ttf",
-  "plyusha.mp4?v=14",
   "pocket.css?v=11",
   "pocket.js?v=14",
   "quiet.css?v=9",
@@ -114,7 +118,7 @@ const FILES = [
   "residents.js?v=13",
   "sky.webp?v=9",
   "soul.js?v=9",
-  "sound.js?v=15",
+  "sound.js?v=16",
   "streets.js?v=13",
   "tales.js?v=14",
   "thread.js?v=14",
@@ -131,14 +135,30 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE)
+    await Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE && key !== FILMS)
       .map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
+function serveFilm(event) {
+  const req = event.request;
+  let saved;
+  const reply = caches.match(req, {cacheName:FILMS}).catch(() => null).then(async hit => {
+    if (hit) return hit;
+    const response = await fetch(req);
+    if (response.status === 200 && !response.redirected) {
+      const copy = response.clone();
+      saved = caches.open(FILMS).then(cache => cache.put(req, copy)).catch(() => {});
+    }
+    return response;
+  });
+  event.waitUntil(reply.then(() => saved, () => {}));
+  event.respondWith(reply);
+}
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(ROOT) || req.headers.has('range')) return;
+  if (FILM_PATH.test(req.url.slice(ROOT.length))) return serveFilm(event);
   const url = req.url.split('?')[0];
   const key = (url === ROOT || url === HOME) ? HOME : req.url;
   if (!FILES.includes(key)) return;

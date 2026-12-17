@@ -38,70 +38,119 @@ const sounds=[
 ];
 const representative=[[1.6,4.2,8.15,12.65,14.6,16.47,19.61,23.39],[2.36,3.72,6.23],[3.28,4.64,6.76],[1.78,4.1,6.04,11.76],[1.71,3.91,6.9],[2.22,5.88,8.97],[1.69,5.15,9.35,12.78],[1.88,4.5,6.95],[2.62,4.7,7.12],[1.68,5.42,8.8,13.86],[1.4,4.5,7.65],[1.2,3.63,6.78,9.35],[1.31,4.92],[2.13,5.13,9.76,11.99,15.77,20.71]];
 const titles=['Пролог','Крыши','Прачечная','Маяк','Сад','Двор','Мельница','Почта','Теплица','Башня','Мастерская','Обсерватория','Огни','Финал'];
-// The close-up has exactly the same entry/exit poses as the illustrated
-// track. Decode the local copy once. Blob playback avoids range requests
-// bypassing the offline cache, including when an iPhone resumes the app.
-function take(c,cn){
- const start=7.81,end=12.81;
- const v=document.createElement('video'),controller=new AbortController();
- let src,closed=false,began=false,running=false;
+const index=typeof FilmIndex==='undefined'?{}:FilmIndex;
+const durations=lengths.map((len,i)=>index[i]?.duration||len);
+let current,upcoming;
+function file(id,ext){
+ return 'films/'+String(id).padStart(2,'0')+ext+'?v='+index[id].version
+}
+// The prologue can start before the service worker takes control. Save that
+// first response too, without making a second request or blocking playback.
+async function read(id,ext,signal){
+ const url=file(id,ext),save=!navigator.serviceWorker?.controller;
+ const response=await fetch(url,{signal});
+ if(response.status!==200||response.redirected)throw Error('Incomplete film');
+ if(save){
+  try{
+   const cache='klubkom:'+new URL('./',document.baseURI).href+':films';
+   const copy=response.clone();
+   caches.open(cache).then(c=>c.put(url,copy)).catch(()=>{})
+  }catch{}
+ }
+ return ext==='.webp'||ext==='.mp4'?response.blob():response.arrayBuffer()
+}
+function download(id){
+ const ctrl=new AbortController(),cancel=()=>ctrl.abort();
+ // Fetch whole files for offline playback, including on WebKit. The player
+ // receives a private blob URL, so HTTP range requests are unnecessary.
+ const data=Promise.all(['.mp4','-music.m4a','-fx.m4a'].map(ext=>read(id,ext,ctrl.signal)))
+ .catch(()=>{cancel();return null});
+ return {id,data,cancel}
+}
+function warm(id){
+ if(!index[id]||navigator.connection?.saveData||upcoming||
+    !document.createElement('video').canPlayType('video/mp4'))return;
+ const next=upcoming=download(id);
+ next.data.then(data=>{if(!data&&upcoming===next)upcoming=null})
+}
+function poster(id,wrap){
+ const ctrl=new AbortController(),pic=document.createElement('img');
+ let url;
+ pic.alt='';pic.className='fPoster';pic.draggable=false;
+ read(id,'.webp',ctrl.signal).then(blob=>{
+  if(ctrl.signal.aborted)return;
+  pic.src=url=URL.createObjectURL(blob);wrap.prepend(pic)
+ }).catch(()=>{});
+ return ()=>{ctrl.abort();pic.remove();if(url)URL.revokeObjectURL(url)}
+}
+function player(id,wrap,state,show,fallback){
+ const video=document.createElement('video'),audio=Sound.film();
+ const {data,cancel}=upcoming?.id===id?upcoming:download(id);
+ if(upcoming?.id===id)upcoming=null;
+ let src,ready=false,closed=false,started=false,playing=false,request=0;
+ let previous=0,progress=performance.now();
+ video.defaultMuted=video.muted=true;
+ video.playsInline=true;video.preload='auto';video.disablePictureInPicture=true;
+ video.tabIndex=-1;video.setAttribute('aria-hidden','true');
+ video.className='fMovie';wrap.append(video);
+ function pause(){
+  ++request;playing=false;audio.pause();video.pause()
+ }
  function dispose(){
   if(closed)return;
-  closed=true;controller.abort();v.onerror=null;v.pause();
-  v.removeAttribute('src');v.load();v.remove();
+  closed=true;cancel();pause();audio.dispose();
+  video.removeAttribute('src');video.load();video.remove();
   if(src)URL.revokeObjectURL(src)
  }
- function pause(){
-  if(!closed&&running){running=false;v.pause()}
+ function fail(){
+  if(closed||state.end)return;
+  const fraction=previous/(video.duration||durations[id]);
+  dispose();fallback(fraction)
  }
- function play(){
-  running=true;
-  v.play().catch(()=>{if(running&&!closed)dispose()})
+ function start(){
+  if(closed||state.halt||document.hidden||!ready||state.end)return;
+  progress=performance.now();
+  const ticket=++request;
+  video.play().catch(()=>{if(request===ticket&&!state.halt)fail()})
  }
- v.defaultMuted=v.muted=true;v.playsInline=true;v.preload='auto';
- v.tabIndex=-1;v.setAttribute('aria-hidden','true');v.disablePictureInPicture=true;
- v.style.cssText='position:absolute;width:1px;height:1px;left:50%;top:50%;pointer-events:none;z-index:-3';
- if(v.canPlayType('video/mp4')){
-  cn.before(v);
-  fetch('plyusha.mp4?v=14',{signal:controller.signal}).then(res=>{
-   if(!res.ok)throw Error('film');
-   return res.blob()
-  }).then(blob=>{
-   if(closed)return;
-   v.onerror=dispose;
-   v.src=src=URL.createObjectURL(blob);v.load()
-  }).catch(dispose)
- }else closed=true;
- // The decoder owns the story clock for this shot only. A slow draw
- // may skip a frame, but cannot force the film onto a different take.
- let prevMedia=-1,idle=0;
- function sync(t,dt){
-  if(!running||closed)return t;
-  if(v.ended)return end;
-  const pos=v.currentTime;
-  idle=prevMedia===pos?idle+dt:0;
-  prevMedia=pos;
-  if(idle>.85){dispose();return t}
-  return Math.max(t-dt,start+pos*(end-start)/v.duration)
+ function resume(){
+  progress=performance.now();start()
  }
- function paint(t){
-  if(closed||t<start)return false;
-  if(t>=end||(!began&&(v.readyState<2||!(v.duration>0)||t-start>.18))){dispose();return false}
-  if(!running){
-   if(!began){began=true;v.playbackRate=v.duration/(end-start)}
-   play()
-  }
-  const fade=Math.min(1,(t-start)/.115,(end-t)/.21);
-  if(fade<1)frame(c,0,t);
-  c.save();c.globalAlpha=fade;
-  try{c.drawImage(v,0,0,360,640)}
-  catch{dispose();return false}
-  finally{c.restore()}
-  return true
+ function clock(){
+  if(closed||state.halt||state.end)return;
+  const pos=video.currentTime;
+  if(video.ended){finish();return}
+  if(pos!==previous){previous=pos;progress=performance.now()}
+  const idle=performance.now()-progress;
+  // A decoder may stall without firing 'waiting'. Don't let the two
+  // stems, captions or the progress bar run ahead of a frozen frame.
+  if(idle>(started?3000:14000)){fail();return}
+  if(!playing||idle>230){audio.pause();return}
+  audio.sync(pos);
+  show(pos,false)
  }
- return {paint,dispose,pause,sync}
+ function finish(){
+  if(closed||state.end||state.halt)return;
+  audio.pause();show(video.duration||durations[id],true)
+ }
+ video.onerror=fail;video.onended=finish;
+ video.onplaying=()=>{
+  if(closed||state.halt||state.end)return;
+  progress=performance.now();playing=started=true;
+  wrap.classList.add('playing');clock()
+ };
+ video.onpause=video.onwaiting=()=>{playing=false;audio.pause()};
+ data.then(async assets=>{
+  if(closed)return;
+  if(!assets){fail();return}
+  const [picture,music,effects]=assets;
+  video.src=src=URL.createObjectURL(picture);
+  video.load();
+  await audio.load(music,effects);
+  if(!closed){ready=true;start()}
+ }).catch(fail);
+ return {clock,pause,resume,dispose}
 }
-let current;
 function frame(c,id,t){
  const u=Math.min(1,t/lengths[id]);
  c.save();c.lineCap=c.lineJoin='round';
@@ -113,7 +162,12 @@ function frame(c,id,t){
  c.restore()
 }
 function clear(){
- current?.take?.dispose();current=null;Cast.clear();Dusk.clear();Bookends.clear();Early.clear?.();Late.clear?.()
+ current?.take?.dispose();current?.poster?.();current=null;
+ // The cover hands its preload to 00 and chapter 12 hands its preload to 13
+ // during the same event. Release it if the player skipped to the city.
+ const pending=upcoming;
+ if(pending)Promise.resolve().then(()=>{if(upcoming===pending){pending.cancel();upcoming=null}});
+ Cast.clear();Dusk.clear();Bookends.clear();Early.clear?.();Late.clear?.()
 }
 function html(id,cover=false){
  const ctl=(k,i,txt)=>'<button type="button" data-do="'+k+'" aria-label="'+txt+'">'+Stitch(i)+'</button>';
@@ -125,76 +179,114 @@ function html(id,cover=false){
  '<div class="fSubtitle"><div role="status" aria-live="polite" id="subtitle"></div><div class="spindle"><i></i></div><button hidden data-do="finishFilm" class="action">Дальше'+Stitch('arrow')+'</button></div>')+'</div>'
 }
 function mount(host,id,cover,reduced,onDone){
- const cn=host.querySelector('#cinema'),c=cn.getContext('2d',{alpha:false});
+ const cn=host.querySelector('#cinema'),c=cn.getContext('2d',{alpha:false}),wrap=host.querySelector('.reel');
  const density=Math.min(2.15,Math.max(1.3,(cn.clientWidth||360)/360*(window.devicePixelRatio||1)));
  cn.width=Math.round(360*density);cn.height=Math.round(640*density);
  c.scale(cn.width/360,cn.height/640);
- const time=lengths[id],captions=words[id],fx=sounds[id];
+ const time=lengths[id],captions=words[id],fx=sounds[id],entry=index[id];
  const sub=host.querySelector('#subtitle'),meter=host.querySelector('.spindle i'),hold=host.querySelector('[data-do=holdFilm]');
  const state=current={id,cover,onDone,halt:false,end:false,last:null};
- if(!id&&!cover&&!reduced)state.take=take(c,cn);
- if(!cover){
-  Sound.scene(id===13?'rest':Math.min(3,Math.floor(id/3)),.68);
-  Sound.prime([...new Set(fx.map(x=>x[1]).filter(k=>k!=='purr'&&k!=='paw'))]);
-  for(const [,sound,id] of fx)if(sound==="purr")Sound.prepare(id)
- }
+ const recorded=entry&&!reduced&&document.createElement('video').canPlayType('video/mp4');
  let t=0,caption=-1,cue=0,painted=-1;
- function tick(ms){
-  if(current!==state||state.halt)return;
-  const dt=state.last===null?0:Math.min(.13,Math.max(0,(ms-state.last)*.001));
-  t=state.take?state.take.sync(t+dt,dt):t+dt;
-  state.last=ms;
-  if(cover){
-   if(painted>=0&&(reduced||Math.floor(t*30+.1)===Math.floor(painted*30+.1)))return;
-   painted=t;c.save();c.lineCap=c.lineJoin='round';Dusk.paint(c,0,t,0);Bookends.cover(c,t);c.restore();return
-  }
-  if(state.end){
-   if(!reduced&&t-painted>.045){painted=t;frame(c,id,t)}
-   return
-  }
-  if(t>=time){
-   state.end=true;
-   if(id!==13){onDone(false);return}
-   host.querySelector('[data-do=finishFilm]').hidden=false;
-   host.querySelector('[data-do=skipFilm]').hidden=true;
-   hold.innerHTML=Stitch('undo');hold.setAttribute('aria-label','Посмотреть ещё раз');
-   meter.style.transform='scaleX(1)';Sound.sea(true);
-   const wrap=host.querySelector('.reel');
-   wrap.classList.add('settled');
-   let stroke=-1;
-   cn.onclick=e=>{
-    if(t-stroke<1)return;
-    stroke=t;Sound.unlock();Sound.purr(e.offsetX<cn.clientWidth/2?0:99)
-   };
-   return
-  }
-  while(cue<fx.length&&t>=fx[cue][0]){
-   const [,kind,v]=fx[cue++];
-   if(kind==='purr')Sound.purr(v);else Sound.effect(kind,kind==='paw'?.22:.31,v||1)
-  }
-  let j=0;while(j+1<captions.length&&t>=captions[j+1][0])j++;
-  if(caption===j&&(reduced||Math.floor(t*60+.1)===Math.floor(painted*60+.1)))return;
+ function subtitle(lines,at){
+  let j=0;while(j+1<lines.length&&at>=lines[j+1][0])j++;
   if(caption!==j){
-   sub.textContent=captions[j][1];
+   sub.textContent=lines[j][1];
    if(caption!==-1){
     sub.animate?.([{opacity:.2,transform:reduced?'none':'translateY(6px)'},{opacity:1,transform:'none'}],{duration:315,easing:'ease-out'});
     if(reduced)cn.animate?.([{opacity:.41},{opacity:1}],{duration:460})
    }
    caption=j
   }
-  painted=t;if(!state.take?.paint(t))frame(c,id,reduced?representative[id][j]:t);
+  return j
+ }
+ function finish(){
+  if(state.end||current!==state)return;
+  state.end=true;
+  if(id!==13){onDone(false);return}
+  host.querySelector('[data-do=finishFilm]').hidden=false;
+  host.querySelector('[data-do=skipFilm]').hidden=true;
+  hold.innerHTML=Stitch('undo');hold.setAttribute('aria-label','Посмотреть ещё раз');
+  meter.style.transform='scaleX(1)';Sound.sea(true);
+  wrap.classList.add('settled');
+  let stroke=-Infinity;
+  wrap.onclick=e=>{
+   if(e.target.closest('button')||performance.now()-stroke<1000)return;
+   stroke=performance.now();Sound.unlock();
+   Sound.purr(e.clientX<wrap.getBoundingClientRect().left+wrap.clientWidth/2?0:99)
+  }
+ }
+ function filmed(pos,ended){
+  if(current!==state)return;
+  if(!wrap.classList.contains('screening')){
+   wrap.classList.add('screening');state.poster?.();state.poster=null;
+   if(id===12)warm(13)
+  }
+  subtitle(entry.captions,pos);
+  meter.style.transform='scaleX('+Math.min(1,pos/entry.duration)+')';
+  if(ended)finish()
+ }
+ function illustrated(fraction=0){
+  state.take=null;state.poster?.();state.poster=null;
+  wrap.classList.remove('screening','playing','loading');
+  state.last=null;t=Math.max(0,Math.min(.999,fraction))*time;
+  caption=-1;painted=-1;
+  while(cue<fx.length&&fx[cue][0]<t)cue++;
+  Sound.scene(id===13?'rest':Math.min(3,Math.floor(id/3)),state.halt?.22:.68);
+  Sound.prime([...new Set(fx.map(x=>x[1]).filter(k=>k!=='purr'&&k!=='paw'))]);
+  for(const [,sound,who] of fx)if(sound==='purr')Sound.prepare(who);
+  subtitle(captions,t);
+  frame(c,id,reduced?representative[id][caption]:t)
+ }
+ function tick(ms){
+  if(current!==state||state.halt)return;
+  if(state.take){state.take.clock();return}
+  const dt=state.last===null?0:Math.min(.13,Math.max(0,(ms-state.last)*.001));
+  state.last=ms;t+=dt;
+  if(cover){
+   if(painted>=0&&(reduced||wrap.querySelector('.fPoster')?.naturalWidth||Math.floor(t*30+.1)===Math.floor(painted*30+.1)))return;
+   painted=t;c.save();c.lineCap=c.lineJoin='round';Dusk.paint(c,0,t,0);Bookends.cover(c,t);c.restore();return
+  }
+  if(state.end){
+   if(!reduced&&t-painted>.045){painted=t;frame(c,id,t)}
+   return
+  }
+  if(t>=time){finish();return}
+  while(cue<fx.length&&t>=fx[cue][0]){
+   const [,kind,v]=fx[cue++];
+   if(kind==='purr')Sound.purr(v);else Sound.effect(kind,kind==='paw'?.22:.31,v||1)
+  }
+  const old=caption,j=subtitle(captions,t);
+  if(old===j&&(reduced||Math.floor(t*60+.1)===Math.floor(painted*60+.1)))return;
+  painted=t;frame(c,id,reduced?representative[id][j]:t);
   meter.style.transform='scaleX('+(reduced?(j+1)/captions.length:t/time)+')'
  }
  state.hold=()=>{
   if(cover||state.end)return;
   state.halt=!state.halt;state.last=null;
-  if(state.halt)state.take?.pause();
+  if(state.take){
+   if(state.halt)state.take.pause();
+   else state.take.resume()
+  }else Sound.scene(null,state.halt?.22:.68);
   hold.innerHTML=Stitch(state.halt?'play':'pause');
-  hold.setAttribute('aria-label',state.halt?'Продолжить просмотр':'Приостановить');
-  Sound.scene(null,state.halt?.22:.68)
+  hold.setAttribute('aria-label',state.halt?'Продолжить просмотр':'Приостановить')
  };
+ if(recorded)state.poster=poster(id,wrap);
+ if(cover){
+  if(recorded)warm(id)
+ }else if(recorded){
+  Sound.quietStop();Sound.scene(null,0);
+  wrap.classList.add('loading');frame(c,id,representative[id][0]);
+  state.take=player(id,wrap,state,filmed,illustrated)
+ }else illustrated();
  tick(performance.now());return tick
 }
-document.addEventListener('visibilitychange',()=>{if(current){current.last=null;if(document.hidden)current.take?.pause()}});
-return {frame,names,levels,lengths,html,mount,clear,get current(){return current}}
+function away(){
+ if(!current)return;
+ current.last=null;
+ if(!current.halt)current.hold()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});
+window.addEventListener('pagehide',away);
+return {frame,names,levels,lengths:durations,html,mount,clear,get current(){return current}}
 })();

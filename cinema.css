@@ -6,7 +6,7 @@
  outline:none;box-shadow:0 0 60px #00052b66;animation:none;
 }
 .reel{position:absolute;inset:0;isolation:isolate;overflow:hidden;--pad:max(12px,env(safe-area-inset-top));--foot:max(14px,env(safe-area-inset-bottom))}
-#cinema{width:100%;height:auto;display:block;position:absolute;top:46.8%;left:0;transform:translateY(-46.8%);pointer-events:none;z-index:-2;
+#cinema,.fMovie,.fPoster{width:100%;height:auto;display:block;position:absolute;top:46.8%;left:0;transform:translateY(-46.8%);pointer-events:none;z-index:-2;
  mask-image:linear-gradient(transparent,#000 8%,#000 84%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 8%,#000 84%,transparent)}
 .reel:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#101c379c,transparent 20%,transparent 62%,#111835ce 84%,#101d37 99%)}
 .fTitle{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;position:absolute;inset:var(--pad) 12px auto}
@@ -17,7 +17,7 @@
 #paper .reel button:focus-visible{outline:2px solid #ffe490;outline-offset:3px}
 .premiere .fTitle button{grid-column:3}
 .premiere .fTitle h1{position:absolute;clip-path:inset(100%)}
-.fCopy{position:absolute;top:calc(46.8% - min(44vw,27.63dvh,277px));left:3%;right:3%;display:flex;align-items:center;flex-direction:column;filter:drop-shadow(0 2px 1px #573646)}
+.fCopy{position:absolute;top:max(calc(var(--pad) + 52px),calc(46.8% - min(76vw,47.73dvh,479px)));left:3%;right:3%;display:flex;align-items:center;flex-direction:column;filter:drop-shadow(0 2px 1px #573646)}
 .fCopy span{font-size:clamp(13px,min(4.9vw,2.5dvh),25px);letter-spacing:.18em;color:#ffdd83}
 .fCopy strong{font-size:clamp(22px,min(8.1vw,4.62dvh),46px);letter-spacing:-.035em;line-height:1.15;display:block;text-shadow:0 2px #673147;-webkit-text-stroke:.55px}
 .fIntro,.fSubtitle{position:absolute;left:0;right:0;margin:auto;color:#fff4d6;text-shadow:0 2px 2px #102043;display:grid;justify-items:center;text-align:center}
@@ -37,7 +37,7 @@
 @keyframes embroider{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @media(max-height:520px) and (orientation:landscape){
  #paper[data-mode=film]{width:min(96vw,148dvh)}
- #cinema{width:45%;top:45%}
+ #cinema,.fMovie,.fPoster{width:45%;top:45%}
  .fTitle{grid-template-columns:1fr 2fr 1fr;top:5px}
  .fCopy,.fIntro,.fSubtitle{left:45%;right:2%}
  .fCopy{top:23%}.fIntro{top:55%}.fSubtitle{bottom:20%}
@@ -81,4 +81,27 @@
 @media(max-width:350px){#paper[data-mode=pause] .actions .action{font-size:14px}.fIntro{top:71%}.fSubtitle{bottom:4%}}
 
 
-#paper .reel.settled #cinema{pointer-events:auto;cursor:pointer}
+.reel .fMovie,.reel .fPoster{aspect-ratio:9 / 16;object-fit:cover}
+.reel .fMovie{opacity:0}
+.reel.playing .fMovie{opacity:1}
+.reel.screening #cinema{visibility:hidden}
+.reel #cinema{z-index:-3}
+.reel.loading:not(.screening) .spindle i{transform:scaleX(0)}
+.reel.loading:not(.screening) .spindle{overflow:hidden}
+.reel.loading:not(.screening) .spindle:before{content:"";display:block;background:#ffcc8b;width:24%;height:100%;border-radius:inherit;animation:loadFilm 1.4s ease-in-out infinite alternate}
+@keyframes loadFilm{from{transform:translateX(0)}to{transform:translateX(320%)}}
+.reel.settled .fMovie,.reel.settled #cinema{pointer-events:auto;cursor:pointer}
+.reel.settled .fSubtitle{bottom:var(--foot)}
+@media(max-height:520px) and (orientation:landscape){
+ .reel .fMovie,.reel .fPoster,#cinema{width:min(42%,56dvh);top:46.8%}
+ .fCopy,.fIntro,.fSubtitle{left:43%;right:3%}
+ .fTitle{grid-template-columns:minmax(44px,1fr) 2fr minmax(0,1fr)}
+ .fTitle button:last-child{font-size:13px;padding:0 9px}
+ #paper .reel #modalTitle{font-size:14px}
+ .fIntro{top:49%;bottom:10px}
+ #subtitle{font-size:clamp(14px,3.7dvh,18px);width:96%}
+ .reel.settled .fSubtitle{bottom:12%}
+}
+@media(max-width:355px){
+ #paper:not(.atlas) .reel #modalTitle{font-size:13px;text-align:center}
+}

@@ -56,12 +56,19 @@ async function bytes(k){
  if(!response.ok)throw Error('Missing audio '+k);
  return response.arrayBuffer()
 }
+// Modern browsers also return a promise when callbacks are supplied.
+// Handle it as well, so a corrupt download cannot leak a page-level rejection.
+function decode(device,bytes){
+ return new Promise((ok,fail)=>{
+  device.decodeAudioData(bytes,ok,fail)?.catch?.(fail)
+ })
+}
 function sample(k){
  const old=cache.get(k);
  if(old){cache.delete(k);cache.set(k,old);return Promise.resolve(old)}
  if(fetching.has(k))return fetching.get(k);
  const device=ctx;
- const p=bytes(k).then(buf=>new Promise((resolve,reject)=>device.decodeAudioData(buf,resolve,reject))).then(b=>{
+ const p=bytes(k).then(buf=>decode(device,buf)).then(b=>{
   if(!b||!(b.duration>0))throw Error('Empty sound');
   cache.set(k,b);
   // Only keep the two most recent decoded scores. A retired track can finish its fade.
@@ -369,5 +376,42 @@ function quietStop(){
  ++request;heat=0;petId=-1;petPromise=null;wantedSea=false;
  stop(petting,.27);petting=null;ambience()
 }
-return {init,unlock,status,setEnabled,test,profile,voice,prepare,prime,effect,purr,pet,sea,quietStop,scene,mix};
+// Two stems follow the video clock. Keep their gains on the game's existing
+// buses so the master switch and the two independent sliders always apply.
+function film(){
+ let buffers,voices=[],closed=false,anchor=0;
+ async function load(musicBytes,effectBytes){
+  if(closed||!enabled||!ctx)return;
+  const device=ctx;
+  const decoded=await Promise.all([decode(device,musicBytes),decode(device,effectBytes)]);
+  if(!decoded.every(b=>b?.duration>0))throw Error('Empty film audio');
+  if(!closed)buffers=decoded
+ }
+ function pause(){
+  for(const voice of voices)stop(voice,.019);
+  voices=[]
+ }
+ function sync(position){
+  if(closed||!active()||!buffers)return;
+  const t=now();
+  // Never retrigger the music on normal decoder jitter. A longer interruption,
+  // seek, or a restored AudioContext must restart BOTH stems at the same point.
+  if(voices.length&&voices.every(v=>activeSounds.has(v))&&Math.abs(t-anchor-position)<.15)return;
+  pause();
+  if(buffers.some(b=>b.duration<=position+.025))return;
+  const when=t+.009;
+  anchor=when-position;
+  for(let i=0;i<2;i++){
+   const voice=source(buffers[i],i?fxBus:scoreBus);
+   voices.push(voice);
+   voice.startAt=when;
+   voice.g.gain.setValueAtTime(0,when);
+   voice.g.gain.linearRampToValueAtTime(1,when+.015);
+   voice.src.start(when,position)
+  }
+ }
+ function dispose(){closed=true;pause();buffers=null}
+ return {load,sync,pause,dispose}
+}
+return {film,init,unlock,status,setEnabled,test,profile,voice,prepare,prime,effect,purr,pet,sea,quietStop,scene,mix};
 })();
