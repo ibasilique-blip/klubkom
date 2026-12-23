@@ -1,0 +1,40 @@
+/* The same fabric, type and tap targets as the city album. */
+.adv-menu{margin:13px 0 16px}
+.adv-group,.adv-index button{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;width:100%;min-height:50px;text-align:left;line-height:1.18;padding:12px 0;border-bottom:1.5px dashed #cead85}
+.adv-group:disabled{color:#705748;cursor:default}
+.adv-group b{display:block;font-size:clamp(15px,4.45vw,18px)}
+.adv-group small,.adv-score,.adv-index small{font-size:13px;line-height:1.2;color:#704637;font-variant-numeric:tabular-nums}
+.adv-group small{display:block;margin-top:3px}
+.adv-symbol,.adv-id{display:grid;place-items:center;width:39px;height:40px;border-radius:14px 16px 14px 15px;background:#316660;color:#ffedb5;outline:1.3px dashed #ffedb5b5;outline-offset:-4px;box-shadow:0 2px #4d4245}
+.adv-group:nth-child(2) .adv-symbol{background:#87465b}
+.adv-group:nth-child(3) .adv-symbol{background:#4d683f}
+.adv-group:nth-child(4) .adv-symbol{background:#4b4579}
+.adv-group:disabled .adv-symbol{background:#e3cba1;color:#735444;outline-color:#946c4b99;box-shadow:0 2px #bd9774}
+.adv-group .pic{width:23px;height:23px}
+.adv-score{white-space:nowrap}
+.adv-book .stops{margin:15px auto 17px}
+.adv-book .stops .adv-three{grid-template-columns:repeat(3,1fr);max-width:245px;margin-inline:auto}
+.adv-book .stops button{display:flex;gap:3px;justify-content:center;align-items:center}
+.adv-book .stops button:disabled{opacity:.72}
+.adv-book .stops .pic{width:13px;height:13px;stroke-width:3}
+.adv-text{padding-left:26px;text-align:left;margin:14px 0 9px;font-size:15px;color:#543542;line-height:1.3;text-wrap:pretty}
+.adv-text li{padding:4px 0 4px 3px}
+.adv-text li::marker{color:#976041}
+.adv-index{border-block:1.5px dashed #cead85;margin:16px 0 2px}
+.adv-index summary{cursor:pointer;line-height:1.25;padding:12px 2px;min-height:46px;color:#1b535d;touch-action:manipulation}
+.adv-index details summary{text-align:left;font-size:15px;color:#6d403b}
+.adv-index h3{margin:12px 0 2px;text-align:left;font-size:15px;color:#6d403b}
+.adv-index button{padding:6px;font-size:16px}
+.adv-index button:last-child{border:0}
+.adv-index button[aria-current]{border-radius:14px 16px 13px 18px;background:#f7d698}
+.adv-id{width:33px;height:33px;color:#684739;background:#efdab0;box-shadow:none;outline-color:#946c4bb0;border-radius:50%;font-size:14px}
+.adv-badge{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px auto 6px;max-width:292px;color:#3c4444;font-size:15px;line-height:1.2;text-wrap:balance}
+.adv-stamp{display:block;flex:none;width:35px;height:35px;filter:drop-shadow(0 1.5px 0 #78454d63)}
+.adv-badge .adv-stamp{width:50px;height:50px}
+@media(max-width:360px){
+ .adv-group{gap:7px}
+ .adv-symbol{width:32px;height:34px}
+ .adv-group .pic{width:19px;height:19px}
+ .adv-book .stops button{gap:1px}
+ .adv-book .stops .pic{width:11px;height:11px}
+}

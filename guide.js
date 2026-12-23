@@ -112,17 +112,17 @@ function event(g,type,a){
  if(!s||s.g!==g)return;
  const k=s.key;
  if(type==='end'){
-  if(k&&a==='win')finish();
-  else clear();
+  clear();
   return
  }
  if(!k)return;
  if(type==='swap'){s.plans={};s.swapped=true;return}
  if(type==='undo'){if(k==='undo')finish();return}
  if(type==='drop'){
-  if(k==='pin'&&s.tested||k==='swap'||k==='undo')finish()
+  if(k==='pin'&&s.tested||k==='swap'&&s.swapped)finish();
+  else if(k==='undo')clear()
  }else if(type==='hit'&&k==='pin'&&a.pinX!==undefined)finish();
- else if(type==='merge'&&k==='moon')finish();
+ else if(type==='merge'&&k==='moon'&&a.k===7)finish();
  else if(type==='row'&&k==='pair'&&!a.bonus)finish();
  else if(type==='tilt'&&(k==='rail'||k==='inverse')&&a.dir&&a.dir!==g.sheet.tilt)finish();
  else if(type==='fly'&&k==='gates'&&g.gates!==s.initialGates)finish();

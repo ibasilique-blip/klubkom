@@ -2,7 +2,7 @@
 // Keep each GitHub Pages project isolated on a shared host.
 const ROOT = self.registration.scope;
 const PREFIX = 'klubkom:' + ROOT + ':';
-const CACHE = PREFIX + 'v16-cinema';
+const CACHE = PREFIX + 'v17-stitches';
 // These are independent of the app shell. Keep downloaded episodes when
 // the shell changes. Revisions have separate URLs and cannot be mixed.
 const FILMS = PREFIX + 'films';
@@ -58,7 +58,7 @@ const FILES = [
   "cast.js?v=14",
   "charms.js?v=10",
   "cinema.css?v=16",
-  "cinema.js?v=16",
+  "cinema.js?v=17",
   "film-index.js?v=16",
   "clouds.webp?v=10",
   "coast0.webp?v=13",
@@ -90,13 +90,15 @@ const FILES = [
   "early.js?v=14",
   "encore.css?v=10",
   "encore.js?v=11",
-  "engine.js?v=12",
+  "route.js?v=17",
+  "engine.js?v=17",
   "fabric.js?v=9",
   "game.css?v=9",
-  "game.js?v=14",
+  "adventures.js?v=17",
+  "game.js?v=17",
   "grand.js?v=9",
   "guide.css?v=14",
-  "guide.js?v=14",
+  "guide.js?v=17",
   "harbour.js?v=9",
   "icon-192.png",
   "icon-512.png",
@@ -106,13 +108,14 @@ const FILES = [
   "lanes.css?v=14",
   "late.js?v=14",
   "life.js?v=9",
-  "loom.css?v=10",
-  "loom.js?v=12",
+  "adventures.css?v=17",
+  "loom.css?v=17",
+  "loom.js?v=17",
   "manifest.webmanifest",
   "map.webp?v=9",
   "nunito.ttf",
   "pocket.css?v=11",
-  "pocket.js?v=14",
+  "pocket.js?v=17",
   "quiet.css?v=9",
   "quiet.js?v=9",
   "residents.js?v=13",
@@ -122,7 +125,7 @@ const FILES = [
   "streets.js?v=13",
   "tales.js?v=14",
   "thread.js?v=14",
-  "town.js?v=14",
+  "town.js?v=17",
   "ui.js?v=9"
 ].map(file => new URL(file, ROOT).href);
 const HOME = new URL('index.html', ROOT).href;

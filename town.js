@@ -282,7 +282,54 @@ function lighthouse(c,t){
  lum(c,x,y,13,.13+.24*max(0,dy));
  c.restore()
 }
-function streetLife(c,n,d,t){
+// Decorations are derived from completed houses and rescued neighbours.
+// No new save flags or timed rewards. They also render on the still map.
+function keepsakes(c,n,d,t,album){
+ const side=n.side||1,x=side*33,phase=t*.92+n.id;
+ const complete=d.done===d.limit;
+ if(complete){
+  c.save();c.translate(x,-17);
+  line(c,0,-10,0,2,'#633c38',2);
+  box(c,-5,-10,10,11,3,'#ffd979','#714334',1.5);
+  box(c,-6,-12,12,3,1.4,'#a95448');
+  lum(c,0,-4,15,.42);c.restore()
+ }
+ if(d.rarity>=2){
+  const y=n.landmark===2?-126:-89;
+  lum(c,0,y,15,.44);glint(c,0,y,5+sin(phase),'#ffe6a1')
+ }
+ if(d.rarity>=3)for(let k=0;k<4;k++){
+  const xx=sin(phase*.6+k*2)*42,yy=-37+14*sin(k+phase);
+  lum(c,xx,yy,7,.38);circ(c,xx,yy,1.65,'#fff6b2')
+ }
+ if(d.sprout){
+  c.save();c.translate(-x,-16);
+  box(c,-8,-4,16,10,3,'#bd6551','#733640',1.4);
+  box(c,-10,-7,20,5,2,'#ef9b6e','#733640',1.2);
+  if(d.sprout>1){
+   line(c,0,-6,-1,-18,'#254c40',2);
+   Art.draw(c,'M0 -13Q-10 -10 -11 -21Q-3 -22 0 -13 M-1 -17Q1 -27 10 -25Q10 -16 -1 -17','#92de80','#254c40',1.4)
+  }
+  c.restore()
+ }
+ if(!complete)return;
+ if(album[81]&&n.landmark>=0){
+  c.save();c.translate(-x,-56);c.rotate(.1*sin(phase));
+  Art.draw(c,'M0 0Q-14 6 -13 14L-8 11L-6 15L2 1L10 14L11 9L16 10Q12 4 0 0','#da6378','#883c54',1);
+  Art.draw(c,'M0 0Q-17 -12 -13 1Q-13 9 0 0Q15 7 13 -4Q10 -10 0 0','#ff9b98','#833a58',1);
+  circ(c,0,0,3,'#ffd28b');c.restore()
+ }
+ if(album[90]&&n.landmark<0&&n.id%3===0){
+  c.save();c.translate(-6,-105);
+  Art.draw(c,'M-20 4L-8 -5L8 2L17 -10',null,'#ffefbbab',1);
+  for(const [a,b] of [[-20,4],[-8,-5],[8,2],[17,-10]])glint(c,a,b,2.7,'#fff7c6');
+  c.restore()
+ }
+ if(album[98]){
+  c.save();c.translate(x,-21);Art.draw(c,'M0 3C-8 -2 -2 -6 0 -3C3 -6 7 -2 0 3','#c34a5b');c.restore()
+ }
+}
+function streetLife(c,n,d,t,album){
  c.save();c.translate(n.x,n.y);
  const phase=t*.87+n.id*2.6;
  if(d.open){
@@ -306,6 +353,7 @@ function streetLife(c,n,d,t){
    }
   }
  }
+ if(d.open)keepsakes(c,n,d,t,album);
  if(d.decorated){
   c.save();c.translate(-n.side*5,-49);c.rotate(-n.side*.12);
   Art.draw(c,'M-43 0Q-23 15 0 1Q20 15 43 0',null,'#73432f',1.2);
@@ -637,7 +685,18 @@ function mount(el,opt){
   tide(ctx,top,H,width,margin,t);
   for(const n of nodes){
    if(n.y<top-40||n.y>top+H+(n.landmark===2?192:158))continue;
-   streetLife(ctx,n,opt.districts[n.id],t)
+   streetLife(ctx,n,opt.districts[n.id],t,opt.album)
+  }
+  if(opt.album[99]){
+   // A short comet over the water, behind the residents and map labels.
+   const age=opt.reduced?.42:(t%9)/2;
+   if(age<1){
+    const x=313-age*111,y=top+H*.29+age*76;
+    ctx.save();ctx.globalAlpha=.93*sin(age*PI);
+    const tail=ctx.createLinearGradient(x,y,x+52,y-35);
+    tail.addColorStop(0,'#fff2b8');tail.addColorStop(1,'#ffecb000');
+    line(ctx,x,y,x+52,y-35,tail,2);glint(ctx,x,y,5.5,'#fff4cc');ctx.restore()
+   }
   }
   skyLife.flit(ctx,t,top,cursor);
   crowd.paint(ctx,t,top,cursor,H);

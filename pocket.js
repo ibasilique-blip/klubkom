@@ -35,7 +35,7 @@ function rows(rs){
 // Narrow numeric schemas keep arbitrary strings, object keys and unbounded
 // drawing loops out of game state, including a snapshot nested inside undo.
 function validate(data,engine){
- shape(data,'album medals stars snow mix active where parked trials favorite homeRun guest quietPrefs book journeys cinema guided','freeHarbour sound started');
+ shape(data,'album medals stars snow mix active where parked trials favorite homeRun guest quietPrefs book journeys cinema guided','freeHarbour sound started inExtra');
  optional(data.guided,n=>integer(n,0,2147483647));
  optional(data.cinema,n=>integer(n,0,16383));
  const turns=n=>integer(n,0,128),stage=n=>integer(n,0,99);
@@ -43,7 +43,7 @@ function validate(data,engine){
   if(s==null)return;
   shape(s,'book route imprint gates stage t id gift turn list rows stars lit chain maxChain aim block danger flying lastMerge after sheet queueSwap order rewind','hard pending linked strokeGift knotGift rewound');
   stage(s.stage);check((s.book??0)===book&&(!book||!s.hard));
-  optional(s.route,n=>check(n===12));
+  optional(s.route,n=>check(n===12||n===17&&!s.hard));
   const l=engine.levelFor(s.stage,!!s.hard,book,s.route??11);
   integer(s.gift??0,0,1);integer(s.turn,0,l.moves+(s.gift||0));
   integer(s.id,0,10000);number(s.t,0,1e9);
@@ -118,7 +118,8 @@ function validate(data,engine){
  optional(data.parked,v=>indexed(v,s=>snapshot(s)));
  optional(data.trials,v=>indexed(v,(s,i)=>{check(s?.stage===i&&s.hard);snapshot(s)}));
  if(data.journeys!==undefined)indexed(data.journeys,(j,book)=>{
-  shape(j,'done active');indexed(j.done,turns);snapshot(j.active,book)
+  shape(j,'done active side');indexed(j.done,turns);snapshot(j.active,book);
+  if(j.side!=null){check(!j.side.hard);snapshot(j.side,book)}
  },0,9);
  return data
 }
@@ -233,10 +234,10 @@ function mount(api,paper,key,data,askReset){
  const $=id=>paper.querySelector('#'+id),note=s=>$('saveMessage').textContent=s;
  const [levels,cats,paws]=totals(data);
  $('savePlace').textContent=api.available?'Сохранено на этом устройстве':'Только до закрытия игры';
- $('saveLevels').textContent='Пройдено '+levels+' из 1000';
+ $('saveLevels').textContent='Сюжет '+Loom.sum(data)+'/360 · Приключения '+Loom.extra(data)+'/640';
  $('saveCats').textContent='Котят дома · '+cats;
  $('savePaws').textContent='Золотых лап · '+paws;
- $('saveInfo').textContent=api.warning||'Игра сохраняется здесь автоматически и не отправляет прогресс на сервер. При удалении данных сайта сохранение пропадёт.';
+ $('saveInfo').textContent=api.warning||'Всего пройдено уровней — '+levels+'. Игра сохраняется здесь автоматически и не отправляет прогресс на сервер. При удалении данных сайта сохранение пропадёт.';
  // The little pocket shows the player's own kitten and actual blanket.
  const id=data.album[data.favorite]?data.favorite:+Object.keys(data.album).at(-1)||0;
  const ctx=paper.querySelector('.pocketCard canvas').getContext('2d');

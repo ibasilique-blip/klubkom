@@ -25,24 +25,16 @@ let data={album:{},mix:{music:.56,effects:.75},freeHarbour:false,sound:true,acti
 const priorData=Pocket.read(KEY);
 if(priorData)Object.assign(data,{freeHarbour:true},priorData);
 let persist=Pocket.available;
-// Pre-v10 used the same index for a house, a resident and a level.
-// Keep every rescue and copy scores to the first volume once, even when
-// an older player finished the harbour chapters in a different order.
-if(!data.journeys[0]){
- const done={};
- for(const [id,item] of Object.entries(data.album))done[id]=item.best||item.turns;
- data.journeys[0]={done,active:data.active?.hard?data.homeRun:data.active};
- for(const id of Object.keys(done)){
-  const kitten=Loom.meet.indexOf(+id+1);
-  if(kitten>=0&&!data.album[kitten])data.album[kitten]={...data.album[id]}
- }
-}
-if(!Loom.open(data,data.book))data.book=Loom.focus(data);
-const stageNo=g=>100*g.book+g.stage+1;
-const hero=g=>g.hard?g.stage:Loom.helpers[stageNo(g)];
-const place=g=>g.hard?g.stage:Loom.guestAt(stageNo(g));
+Loom.migrate(data);
+if(!priorData||(!Object.keys(data.album).length&&!Loom.sum(data)))data.guided??=0;
+const previousWins=priorData&&priorData.inExtra===undefined?Loom.sum(data)+Loom.extra(data):0;
+const previousSide=previousWins&&Loom.extra(data);
+const stageNo=g=>g.hard?Loom.meet[g.stage]:Loom.number(g.book,g.stage);
+const side=g=>!g.hard&&stageNo(g)>Loom.end;
+const hero=g=>g.hard?g.stage:side(g)?Adventures.hero(stageNo(g),testing?null:data):Loom.helpers[stageNo(g)];
+const place=g=>g.hard||side(g)?hero(g):Loom.guestAt(stageNo(g));
 const journey=b=>data.journeys[b]??={done:{},active:null};
-const frontier=()=>{const b=Loom.focus(data);return 100*b+Loom.front(data,b)+1};
+const frontier=()=>Loom.frontier(data);
 const chapterStart=i=>from(i)?Loom.meet[from(i)-1]+1:1;
 const legacyGate=id=>(id===1||id===2)&&!!data.album[chapters[id]-1]&&Loom.won(data,0,id===1?6:26);
 function nextMeeting(n){return Loom.guestAt(n)}
@@ -260,7 +252,8 @@ function save(){
  }else{
   data.book=game.book;
   const run=journey(data.book);
-  run.active=game.end?null:{...snapshot(),rewind};
+  data.inExtra=side(game);
+  run[data.inExtra?'side':'active']=game.end?null:{...snapshot(),rewind};
   data.active=null;data.homeRun=null;
   data.where=from(place(game))
  }
@@ -286,13 +279,13 @@ function restore(s,i,hard=false,book=0){
  rewind=s?.rewind||null;rewound=!!s?.rewound;award='';
  queueSwap=-1;strokeGift=knotGift=false;
  try{
-  game=s?Board.load(s,evt):new Board(i,evt,hard,book);
+  game=s?Board.load(s,evt):new Board(i,evt,hard,book,hard?12:17);
   if(s){
    const q=s.order;
    if(Array.isArray(q)&&q.length>=game.level.moves+2&&q.every(k=>Number.isInteger(k)&&k>=0&&k<=2))game.queue=q.slice();
    queueSwap=s.queueSwap??-1;strokeGift=!!s.strokeGift;knotGift=!!s.knotGift;
   }
- }catch{game=new Board(i,evt,hard,book);rewind=null;rewound=false}
+ }catch{game=new Board(i,evt,hard,book,hard?12:17);rewind=null;rewound=false}
  const h=levels[hero(game)];
  game.level={...game.level,name:h.name,for:h.for,cat:h.cat,scene:h.scene,story:h.story};
 }
@@ -320,12 +313,15 @@ function undo(){
  const old=rewind;restore(old,game.stage,false,game.book);rewound=true;resetScene();close();save();effect('jump',.28)
 }
 function resumeRoute(){
- let b=data.book,run=journey(b);
- if(!run.active&&Loom.total(data,b)===100&&b<9){b=Loom.focus(data);run=journey(b)}
- const i=run.active?.stage??Loom.front(data,b);
- const parked=!b&&data.parked[from(i)]?.stage===i&&!run.active?data.parked[from(i)]:null;
- if(parked)delete data.parked[from(i)];
- restore(run.active||parked,i,false,b)
+ const run=journey(data.book);
+ const paused=(data.inExtra?run.side:null)||run.active;
+ if(paused){restore(paused,paused.stage,false,data.book);return}
+ const [b,i]=Loom.pair(frontier()),pending=journey(b).active;
+ if(pending){restore(pending,pending.stage,false,b);return}
+ const key=Object.keys(data.parked).find(k=>!b&&data.parked[k]?.stage===i);
+ const parked=key!=null?data.parked[key]:null;
+ if(parked)delete data.parked[key];
+ restore(parked,i,false,b)
 }
 if(data.active?.hard)restore(data.active,data.active.stage,true);
 else resumeRoute();
@@ -433,7 +429,7 @@ function hud(){
  }
  if(changed){
   hudKey=mk;
-  const title=g.hard?'Сложно · '+l.name:l.moon?'Собери Лунного кота':(stageNo(g)+' · '+l.name);
+  const title=g.hard?'Сложно · '+l.name:side(g)?Adventures.title(stageNo(g),testing?null:data):l.moon?'Собери Лунного кота':(stageNo(g)+' · '+l.name);
   el('goal').textContent=title;el('goal').classList.toggle('long',title.length>15);
   el('friend').setAttribute('aria-label','Погладить · '+l.name);
   el('amount').textContent=done+'/'+n;
@@ -739,7 +735,7 @@ function show(m,html,nox=false){
  else if(mode==='quiet'||mode==='chooser'||mode==='sound')soundscape(page,.62);
  drag=hold=null;combo=0;mode=m;restScene=null;paper.dataset.mode=m;
  paper.classList.remove('watching');veil.classList.toggle('landscape',m==='city');
- const scenic=['film','world','story','storyText','rankGuide','volume','shelf','city','quiet','trials','rewards','chooser','hardWin','house','albumItem','result','post','confirm','keepsake'].includes(m);
+ const scenic=['film','world','story','storyText','rankGuide','adventures','volume','shelf','city','quiet','trials','rewards','chooser','hardWin','house','albumItem','result','post','confirm','keepsake'].includes(m);
  document.body.classList.toggle('scenic',scenic);
  Harbour.reduce(!scenic||m==='film'||m==='quiet'||m==='city'||reduced);
  paper.innerHTML=(nox?'':'<button class="close" aria-label="Назад" data-do="back">'+Stitch('back')+'</button>')+html;
@@ -773,7 +769,8 @@ function back(){
  }
  if(mode==='pocket'){menu();return}
  if(mode==='house'){city();return}
- if(mode==='replaceRun'){if(confirmOrigin==='house')house();else if(confirmOrigin==='volume')volume(bookPage);else if(confirmOrigin==='pause')menu();else if(confirmOrigin==='albumItem')viewCat(viewed,viewOrigin);else city();return}
+ if(mode==='adventures'){if(extraPage)extra(0);else if(extraFrom==='albumItem')viewCat(viewed,viewOrigin);else if(extraFrom==='result')result();else if(extraFrom==='pause')menu();else if(extraFrom==='rewards')rewards(rewardFrom);else shelf('shelf');return}
+ if(mode==='replaceRun'){if(confirmOrigin==='adventures')extra(extraPage);else if(confirmOrigin==='shelf')shelf('shelf');else if(confirmOrigin==='result')result();else if(confirmOrigin==='house')house();else if(confirmOrigin==='volume')volume(bookPage);else if(confirmOrigin==='pause')menu();else if(confirmOrigin==='albumItem')viewCat(viewed,viewOrigin);else city();return}
  if(mode==='volume'){shelf('volume');return}
  if(mode==='rankGuide'){
   if(rankOrigin==='house')house();else if(rankOrigin==='volume')volume(bookPage);
@@ -828,9 +825,10 @@ function back(){
 const undoButton=()=>rewind&&!rewound&&!game.hard?action('undo','Отменить бросок · 1 раз','minor'):'';
 function menu(){
  if(game.end)return;
- show('pause',header(game.hard?'Сложно · '+game.level.name:houseName(stageNo(game))+' · Уровень '+stageNo(game),'Пауза')+'<p>'+(game.level.moon?'Собери Лунного кота':'Плед для '+game.level.for+' · '+Math.min(game.rows.length,game.level.rows)+' / '+game.level.rows)+'</p>'+
+ show('pause',header(game.hard?'Сложно · '+game.level.name:side(game)?Adventures.title(stageNo(game),testing?null:data):houseName(stageNo(game))+' · Уровень '+stageNo(game),'Пауза')+'<p>'+(game.level.moon?'Собери Лунного кота':'Плед для '+game.level.for+' · '+Math.min(game.rows.length,game.level.rows)+' / '+game.level.rows)+'</p>'+
  action('close','Продолжить')+undoButton()+'<div class="actions">'+action('sound',Stitch(data.sound?'ear':'mute')+'Звук','minor')+action('help',Stitch('help')+'Правила','minor')+'</div>'+
- (game.hard?action('leave','К обычной игре','minor'):'')+action('city','В город','minor')+action('shelf','Тысяча стежков · '+Loom.sum(data)+'/1000','minor')+
+ (game.hard?action('leave','К обычной игре','minor'):side(game)?action('extra'+stageNo(game),'К приключениям','minor')+action('advance','К сюжету','minor'):'')+
+  action('city','В город','minor')+action('shelf','Плед города · '+Loom.sum(data)+'/360','minor')+
  '<div class="actions">'+action('story',Stitch('album')+'История','minor')+(testing?'':action('pocket',Stitch('ribbon')+'Мой прогресс','minor'))+'</div>'+
  '<div class="actions">'+flat('retry','Заново')+(testing?'':flat('resetProgress','Сбросить весь прогресс'))+'</div>'+
  (persist?'':'<p>'+Pocket.warning+'</p>')+studioControl());
@@ -844,7 +842,7 @@ function menu(){
 // Story progress is derived from the campaign. The bitmap marks first view,
 // never awards a rescue and is the only film state that travels in a save.
 const beatFor=n=>Cinema.levels.indexOf(n);
-const unlockedFilm=id=>id===0||testing||legacyGate(id)||Loom.won(data,...Loom.pair(Cinema.levels[id]));
+const unlockedFilm=id=>id===0||testing||legacyGate(id)||!!(data.cinema&(1<<id))||Loom.has(data,Cinema.levels[id]);
 let storyFrom='pause',storyScroll=0,part=0,finishFilm=null,filmAfter=null;
 function stopFilm(){
  if(mode!=='film')return;
@@ -1162,20 +1160,19 @@ function destination(){
  if(!game.hard&&game.end!=='win')return place(game);
  return Loom.guestAt(routeNumber())
 }
-function routeNumber(){
- const b=Loom.focus(data);
- return b*100+(journey(b).active?.stage??Loom.front(data,b))+1
-}
-// Keep the personal album and earned film access even if an encounter
-// moved further down the route. Scores remain keyed by absolute level.
+function routeNumber(){return frontier()}
 function routePin(){
- return game.hard&&!game.end?Loom.meet[game.stage]:game.end==='win'||game.hard?routeNumber():stageNo(game)
+ if(!game.end&&game.hard)return Loom.meet[game.stage];
+ return game.hard||side(game)||game.end==='win'?routeNumber():stageNo(game)
 }
 function houseName(n){return atLevel(n).name}
 function canPlay(n){
  if(!Number.isInteger(n)||n<1||n>1000)return false;
- const [b,k]=Loom.pair(n);
- return testing||Loom.open(data,b)&&(k<=Loom.front(data,b)||Loom.won(data,b,k))
+ if(testing||Loom.has(data,n))return true;
+ const [b,i]=Loom.pair(n);
+ if(game&&!game.hard&&stageNo(game)===n)return true;
+ if(n<=Loom.end)return n<=frontier()||data.journeys[b]?.active?.stage===i;
+ return data.journeys[b]?.side?.stage===i||Adventures.open(data,n)
 }
 function completed(h){
  let done=0;
@@ -1187,10 +1184,10 @@ function districtInfo(dest){
   const size=h.hi-h.lo+1,done=completed(h),limit=h.last-h.first+1;
   // A resident inherited from a previous edition keeps its own address.
   // The numbered buttons inside are still gated by the campaign scores.
-  let open=!!done||canPlay(h.first);
-  for(let i=h.lo;i<=h.hi&&!open;i++)open=!!data.album[i];
+  let open=!!done||canPlay(h.first),rarity=-1;
+  for(let i=h.lo;i<=h.hi;i++)if(data.album[i]){open=true;rarity=Math.max(rarity,Loom.rank(i).index)}
   return {...h,location:names[h.loc],first:h.lo,size,done,limit,unlockAfter:h.first-1,open,
-   current:dest>=h.lo&&dest<=h.hi,decorated:open&&decorated(h.lo)}
+   rarity,sprout:h.id===10?(Loom.has(data,53)?2:Loom.has(data,52)?1:0):0,current:dest>=h.lo&&dest<=h.hi,decorated:open&&decorated(h.lo)}
  })
 }
 function focusLocation(loc){
@@ -1288,9 +1285,10 @@ function city(p=page){
  }).join('');
  const links=places.map(d=>'<button data-do="yard'+d.id+'" '+(d.current?'aria-current="step"':'')+'>'+d.name+' · уровни '+(d.unlockAfter+1)+'–'+d.last+' · '+(d.open?d.done+' из '+d.limit:'после уровня '+d.unlockAfter)+'</button>').join('');
  const num=game.end==='win'&&!game.hard?routeNumber():stageNo(game);
- const final=!game.hard&&Loom.sum(data)===1000&&(!game.turn||game.end==='win');
+ const inSide=side(game)&&game.end!=='win';
+ const final=!game.hard&&!inSide&&Loom.sum(data)===Loom.end&&(!game.turn||game.end==='win');
  const label=final?'Мой плед':game.hard?'Сложный':game.end&&game.end!=='win'?'Ещё раз':game.turn&&!game.end?'Продолжить':'Играть';
- const subtitle=final?'1000 стежков':game.hard?game.level.name:num+' · '+levels[Loom.helpers[num]].name;
+ const subtitle=final?'360 стежков':inSide?'Приключение':game.hard?game.level.name:num+' · '+levels[Loom.helpers[num]].name;
  const icon=(id,mark,label,style='')=>'<button id="'+id+'" class="tack '+style+'" data-do="'+id+'" title="'+label+'" aria-label="'+label+'">'+Stitch(mark)+'</button>';
  const tool=(act,ico,name,to)=>'<button class="mapMode '+act+'" data-do="'+act+'" aria-label="'+to+'"><span class="tack">'+Stitch(ico)+'</span><b>'+name+'</b></button>';
  show('city','<div class="map"><canvas id="town" aria-label="Карта города. Листай вверх и вниз. Коснись домика, чтобы выбрать уровень, или котёнка, чтобы погладить."></canvas><div class="sr">'+links+'</div></div>'+
@@ -1300,14 +1298,14 @@ function city(p=page){
  '<span>'+Stitch('cat')+'Котята '+n+'/100</span></button></div>'+
  icon('rewards','present','Награды','prizeTag')+'</div>'+
  '<button class="tack" id="lookOut" data-do="lookOut" title="Спрятать кнопки" aria-label="Спрятать кнопки" aria-pressed="false">'+Stitch('look')+'</button></div>'+
- '<button id="mapBooks" class="shelfTab" data-do="shelf">'+Stitch('album')+'<span>'+(testing?'Тест · все уровни':'Уровни · '+Loom.sum(data)+'/1000')+'</span></button>'+
+ '<button id="mapBooks" class="shelfTab" data-do="shelf">'+Stitch('album')+'<span>'+(testing?'Тест · все уровни':'Сюжет · '+Loom.sum(data)+'/360')+'</span></button>'+
  '<button id="returnHome" data-do="returnHome" hidden>'+Stitch('back')+'<span>'+(game.hard&&!game.end?'К испытанию':'К уровню '+routePin())+'</span></button>'+
  '<nav id="areas" aria-label="Перейти в локацию" hidden>'+tabs+'</nav><div class="scrollThread" aria-hidden="true"><i id="spool"></i></div>'+
  '<div id="mapDock">'+(firstVisit?'<div id="welcome" role="status"><strong>Плюша ждёт у Булочной</strong><span>Нажми «Играть», чтобы связать плед</span></div>':'')+tool('challengers','paw','Сложные','Сложные уровни')+
  '<button id="mapGo" class="'+(final?'plaid':'')+'" data-do="'+(final?'shelf':'continue')+'"><canvas aria-hidden="true" id="nextHome"></canvas><span><strong>'+label+'</strong><small>'+subtitle+'</small></span></button>'+
  tool('quiet','rest','Отдых','Тихая минутка')+'</div>',true);
  const ctx=prep(el('nextHome'),62,62,2.5);
- const i=final?favorite():game.hard?hero(game):Loom.helpers[num];
+ const i=final?favorite():game.hard||inSide?hero(game):Loom.helpers[num];
  cat(ctx,levels[i].cat,31,32,24.6,{id:i,face:'smile',pawL:.66,tilt:-.11,scarf:scarf()&&i===favorite()});
  const hideChoices=e=>{if(!el('areas').hidden){e.stopImmediatePropagation();chooseArea(false)}};
  el('town').addEventListener('pointerdown',hideChoices,{passive:true});
@@ -1346,7 +1344,7 @@ function house(id=yardId){
   (canPlay(n)?action('hop'+n,label+' · '+n):action('advance','К уровню '+frontier()))+
   (done?action('challengers',Stitch('paw')+'Сложные уровни','minor'):'')+
   '<div class="actions">'+flat('back','Карта')+flat('story','История')+flat('rarity','Редкость')+'</div>'+
-  (h.last===100&&collected()?flat('keepsake','Общая открытка'):''));
+  (h.last===Loom.ends[2]&&collected()?flat('keepsake','Общая открытка'):''));
  for(let i=h.lo;i<=h.hi;i++){
   const l=levels[i],a=prep(el('l'+i),104,86,2),won=data.album[i],lock=!won&&!canPlay(Loom.meet[i]),cur=!won&&!lock;
   const x=52,y=42,r=cur?39:35;
@@ -1364,7 +1362,7 @@ function house(id=yardId){
    if(data.medals[i])star(a,80,54,11,honey,'#9b486c')
   }else{heart(a,81,18,9,'#ff7261','#fffadc',1.6);glint(a,20,23,6,honey)}
   circ(a,21,17,12,lock?'#947762':'#483548','#fff0cf',1.5);
-  txt(a,String(Loom.meet[i]),21,17,Loom.meet[i]===1000?8:Loom.meet[i]>=100?10.5:13,milk)
+  txt(a,String(Loom.meet[i]),21,17,Loom.meet[i]>=100?10.5:13,milk)
  }
 }
 function quiet(i=favorite(),origin=mode,visit=false,resumeAt=0){
@@ -1399,7 +1397,7 @@ function chooser(kind){
 const wordRows=n=>n===1?'ряд':n<5?'ряда':'рядов';
 function pawTrack(){
  const n=paws();
- const body=n>=3?'Нажми «Отмена» над корзинкой. Можно вернуть один бросок за обычную партию.':'Собери три лапы в разных домиках, чтобы отменять один бросок в каждой обычной партии.';
+ const body=n>=3?'Нажми «Отмена» над корзинкой. Можно вернуть один бросок за обычную партию.':'Собери лапы у трёх разных котят, чтобы отменять один бросок в каждой обычной партии.';
  return '<div class="pawTrack"><div class="prints" aria-hidden="true">'+[1,2,3].map(x=>Stitch('paw',n>=x?'got':'')).join('')+'</div><div><b>'+(n>=3?'Отмена броска открыта':'Отмена броска · '+n+'/3')+'</b><p>'+body+'</p></div></div>'
 }
 function trialInfo(i,day=dateKey()){
@@ -1444,9 +1442,10 @@ function rewards(origin=mode){
  const day=dateKey(),id=guest(day),gold=paws(),today=!!data.stars[day];save();
  const ledger=(title,progress,text,cta='')=>'<section class="prize"><h2>'+title+'<em>'+progress+'</em></h2><p>'+text+'</p>'+cta+'</section>';
  let html=header('Город у моря','Награды');
- html+=ledger('Тысяча стежков',Loom.sum(data)+'/1000','Один стежок за каждый новый уровень. '+milestone(frontier())+'.',flat('shelf','Посмотреть плед')+flat('rarity','Редкость'))+pawTrack()+ledger('Золотые лапы',gold+'/100','За первую победу на сложном уровне котёнок получает золотую лапу и звезду на плед.'+(id<0?' Сначала свяжи первый плед.':''),id>=0?action('challengers',Stitch('paw')+'Сложные уровни'):'');
+ html+=ledger('Плед города',Loom.sum(data)+'/360',Loom.sum(data)===Loom.end?'Все котята дома. Твой плед готов!':'За каждый сюжетный уровень в плед ложится стежок. Следующая встреча — '+milestone(frontier())+'.',flat('shelf','Посмотреть плед')+flat('rarity','Редкость'))+
+  ledger('Приключения',Loom.extra(data)+'/640','Личные истории, мастерская, времена года и тайны города. Играй в своём темпе.',flat('extra0','К приключениям'))+pawTrack()+ledger('Золотые лапы',gold+'/100','За первую победу на сложном уровне котёнок получает золотую лапу и звезду на плед.'+(id<0?' Сначала свяжи первый плед.':''),id>=0?action('challengers',Stitch('paw')+'Сложные уровни'):'');
  html+=ledger('Гость дня',count(data.stars)+(aurora()?' ★':'/7'),(today?'Звезда за сегодня уже твоя. ':id<0?'Здесь будет ждать первый спасённый котёнок. ':'Выиграй на сложном уровне в домике гостя. ')+(aurora()?'В «Тихой минутке» видно северное сияние.':'За семь разных дней откроется северное сияние. Можно с перерывами.'),id>=0&&!today?action('guest','<canvas id="visitor" aria-hidden="true"></canvas>В гости · '+levels[id].name,'minor'):'');
- if(inSnow(day)||scarf())html+=ledger('Первый снег',scarf()?'Шарф твой':count(data.snow)+'/3',scarf()?'Голубой шарф остаётся у тебя. В «Тихой минутке» выбери, кто его наденет.':'14–31 декабря 2026 года. Выиграй на сложном уровне в трёх разных домиках и получи голубой шарф навсегда.',scarf()?flat('scarf','Выбрать котёнка'):'');
+ if(inSnow(day)||scarf())html+=ledger('Первый снег',scarf()?'Шарф твой':count(data.snow)+'/3',scarf()?'Голубой шарф остаётся у тебя. В «Тихой минутке» выбери, кто его наденет.':'14–31 декабря 2026 года. Выиграй на сложном уровне у трёх разных котят и получи голубой шарф навсегда.',scarf()?flat('scarf','Выбрать котёнка'):'');
  if(id>=0)html+=ledger('Гирлянды',chapters.filter(decorated).length+'/12','Заработай три лапы в одной главе. На здании и у котят на окнах зажгутся звёзды.');
  html+=ledger('Общий плед',residents().length+'/100','Собери всех котят на одном пледе. За 100 лап получишь золотую версию.',(allHome()?action('grand','Общий плед','minor'):'')+(collected()?flat('keepsake','Открытка · Гавань'):''));
  show('rewards',html+flat('city','В город'));
@@ -1458,10 +1457,35 @@ function viewCat(i,origin=mode){
  const l=levels[i],item=data.album[i];
  const {goal,bonuses,resumed}=trialInfo(i);
  show('albumItem',header(houseName(Loom.meet[i])+' · Уровень '+Loom.meet[i],l.name)+'<button data-do="rarity">'+Loom.tag(i)+'</button><div class="sampler">'+Loom.strip(data,i)+'</div>'+'<canvas id="reward"></canvas><div class="stitchBio"><p>'+Tales.bios[i]+'</p><details><summary>Как мы встретились</summary><p>'+Tales.beats[i]+'</p><small>Где погладить · '+Soul.get(i).hint+'</small></details></div>'+
- '<div class="trial"><b>Сложный · '+goal+'</b><small>'+bonuses+'</small>'+
+   Adventures.badge(data,361+i*3)+action('extra'+(361+i*3),'Личная история · '+Loom.count(data,361+i*3,363+i*3)+'/3','minor')+
+  '<div class="trial"><b>Сложный · '+goal+'</b><small>'+bonuses+'</small>'+
  action('hard',Stitch('paw')+(resumed?'Продолжить на сложном':'Сыграть на сложном'))+'</div>'+
- '<div class="actions">'+action('post',Stitch('album')+'Открытка','minor')+action('quiet',Stitch('paw')+'Погладить','minor')+'</div>'+(Loom.meet[i]<=frontier()?flat('redo','Повторить встречу · '+Loom.meet[i]):flat('shelf','Перейти к узорам')));
+ '<div class="actions">'+action('post',Stitch('album')+'Открытка','minor')+action('quiet',Stitch('paw')+'Погладить','minor')+'</div>'+(canPlay(Loom.meet[i])?flat('redo','Повторить встречу · '+Loom.meet[i]):flat('shelf','Перейти к узорам')));
  room(prep(el('reward'),336,213),l.cat,item.rows,336,213,i)
+}
+// A short observation from the kitten's own story between two arrivals.
+// Open with a familiar friend, then let the stitch reveal a habit.
+function interlude(i,n,made){
+ const early={
+  6:'У Чернички опустилось одно ушко. Второе пока считает огоньки.',
+  7:'Плюша примяла новый узор и подвинулась. Персику остался самый краешек.',
+  9:'В окне напротив тоже зажёгся свет. Черничка сбилась со счёта.',
+  10:'Персик трижды переступил лапками. Теперь плед лежит как надо.',
+  11:'На стене мелькнул зайчик. Пуговка накрыла его лапкой и тихонько подглядывает.',
+  12:'Мята принюхалась. Ветер принёс запах тёплого хлеба и немножко лунной пыли.',
+  14:'На чердаке скрипнула ступенька. Из-под пледа тут же высунулось ухо Снежка.',
+  16:'Лунный кот умыл отражение луны. До второго края лужицы так и не дотянулся.',
+  17:'Гамак Сушки давно остановился. Сушка всё ещё покачивается.',
+  49:'За маяком заблестел пруд. В нём две звезды, а в небе пока одна.',
+  50:'На крыше кто-то расставил в ряд пустые горшки. В одном из них что-то стукнуло.',
+  52:'Горошек нашёл горшок для своей горошины. Его видно у Дома садовника.',
+  53:'Проклюнулся первый листок. Кто же будет его поливать?'
+ };
+ if(early[n])return early[n];
+ const lines=Tales.bios[i].match(/[^.!?]+[.!?]+/g)||[];
+ const step=Loom.plots[i].indexOf(n);
+ if(made)return levels[i].story;
+ return (lines[step]||lines[1]||levels[i].story).trim()
 }
 function lossHint(g){
  const l=g.level;
@@ -1475,14 +1499,14 @@ function lossHint(g){
 }
 function result(){
  const g=game,i=hero(g),n=stageNo(g),l=g.level,win=g.end==='win',hard=g.hard;
- const rank=Loom.rank(i),total=Loom.sum(data),finish=total===1000;
+ const rank=Loom.rank(i),total=Loom.sum(data),finish=total===Loom.end;
  const meet=!hard&&Loom.meet[i]===n;
- const cap=win&&!hard&&g.stage===99&&Loom.total(data,g.book)===100;
+
  const pair=(a,b)=>'<div class="actions">'+a+b+'</div>';
  const town=flat('city',Stitch('city')+'В город');
  const o={i,win,hard,level:l,rows:currentRows(),turns:g.turn,chain:g.maxChain,reduced,
   onPet:()=>{unlockSound();purr(i)},rank:meet&&win?rank.name:'',rankColor:rank.color,
-  kicker:hard?'Сложный · '+l.name:'Уровень '+n+' · '+l.name,
+  kicker:hard?'Сложный · '+l.name:side(g)?Adventures.title(n,testing?null:data):'Уровень '+n+' · '+l.name,
   stats:'',body:'',actions:''};
  if(!win){
   const full=g.end==='full',left=Math.max(0,l.rows-g.rows.length);
@@ -1494,22 +1518,36 @@ function result(){
   o.title='Лапки вверх!';
   o.body=award;o.stats='Золотые лапы · '+paws()+' из 100';
   o.actions=action('leave','Вернуться к игре')+(paws()===100?action('grand','Сто золотых лап','minor'):action('challengers','Другой сложный уровень','minor'))+pair(flat('rewards','Награды'),town)
+ }else if(side(g)){
+  const next=Adventures.next(n,data),all=Loom.extra(data);
+  const badge=Adventures.badge(data,n);
+  o.title=fresh&&all===640?'Все приключения!':fresh&&badge?'Новая нашивка!':l.name+' рядом!';
+  o.body=Adventures.after(n,testing?null:data);
+  o.stats='Приключения · '+all+' из 640';
+  o.actions=badge+(next&&canPlay(next)?action('hop'+next,'Дальше'):'')+
+   action('extra'+n,'К приключениям',next?'minor':'')+
+   pair(finish?flat('shelf','Мой плед'):flat('advance','К сюжету'),town)
  }else{
   const next=frontier(),first=meet&&claimed&&fresh,visit=meet&&fresh&&!claimed;
   const homeDone=meet&&fresh&&lane(theme(i)).find(h=>h.last===n&&completed(h)===h.last-h.first+1);
-  const tally=Loom.tally(data,i),size=Loom.plots[i].length;
-  const made=tally===size;
-  const nextId=nextMeeting(next);
-  o.title=finish&&fresh?'Тысяча стежков!':first?l.name+' дома!':visit?l.name+' в гостях!':cap?'Том '+(g.book+1)+' готов!':!fresh?'Как уютно!':made?'Узор готов!':g.maxChain>=3?'Вот это цепочка!':['Мягче облачка!','Ещё один стежок!','Мур-р-р, тепло!','Лапки в тепле!'][n%4];
-  o.body=finish&&fresh?'Клубочек закончил последний узор. Теперь все сто котят на одном пледе.':first||visit?Tales.beats[i]:cap&&!finish?'Готов новый узор. Дальше — «'+Kittens.books[g.book+1].name+'».':
-   !fresh?'Повторная игра. Рекорд на этом уровне · '+journey(g.book).done[g.stage]+' '+wordMoves(journey(g.book).done[g.stage])+'.':
-   nextId>=0?'Следующая встреча · '+milestone(next)+'.':finish?'Все сто котят вплели свои узоры в один плед.':'Вышиваем общий плед. Осталось стежков · '+(1000-total)+'.';
-  o.stats=first?'Дома · '+residents().length+' из 100':(fresh?'Узор · '+tally+' из '+size:g.turn+' '+wordMoves(g.turn))+'   ·   '+total+'/1000';
-  if(homeDone)o.stats='Домик пройден · '+homeDone.name+(first?' · '+residents().length+'/100':'');
+  const tally=Loom.tally(data,i),size=Loom.plots[i].length,made=tally===size;
+  const gap=Loom.meet[nextMeeting(next)]-next+1;
+  const nextName=levels[nextMeeting(next)].name;
+  const nearby=gap===1?'Дальше — '+nextName:nextName+' · ещё '+gap+' '+(gap<5?'победы':'побед');
+  const moment=meet?'':interlude(i,n,made);
+  o.title=finish&&fresh?'Все сто дома!':first?l.name+' дома!':visit?l.name+' в гостях!':!fresh?'Как уютно!':made?'Узор готов!':g.maxChain>=3?'Вот это цепочка!':['Мягче облачка!','Ещё один стежок!','Мур-р-р, тепло!','Лапки в тепле!'][n%4];
+  o.body=finish&&fresh?'Клубочек пришил последнюю звезду. Все сто котят под одним пледом. С краешку есть место и для тебя.':first||visit?Tales.beats[i]:
+   !fresh?'Рекорд на этом уровне · '+journey(g.book).done[g.stage]+' '+wordMoves(journey(g.book).done[g.stage])+'.':moment;
+  o.stats=first?'Дома · '+residents().length+' из 100':(fresh?'Узор · '+tally+' из '+size:g.turn+' '+wordMoves(g.turn))+'   ·   '+(finish?'Плед готов':nearby);
+  if(homeDone)o.stats='Домик готов · '+homeDone.name+(first?' · '+residents().length+'/100':'');
+  if(first&&rank.index===4)o.stats=({81:'На крышах появились ленты',90:'Над городом зажглись созвездия',98:'В окнах светятся сердечки',99:'Над морем теперь падают звёзды'})[i];
+  else if(first&&rank.index===3)o.stats='У дома зажглись светлячки · '+residents().length+'/100';
+  else if(first&&rank.index===2)o.stats='На крыше зажглась звезда · '+residents().length+'/100';
   const going=homeDone&&!finish&&next===n+1;
-  const forward=testing?action('shelf','Тест · К томам'):finish?action('cloth','Мой плед · 1000 стежков'):cap?action('volume'+Loom.focus(data),'Том '+(Loom.focus(data)+1)+' · '+Kittens.books[Loom.focus(data)].name):action('advance',going?Stitch('city')+houseName(next)+' · '+next:'Дальше · Уровень '+next);
+  const forward=testing?action('shelf','Тест · К уровням'):finish?action('cloth','Мой плед · 360 стежков'):action('advance',going?Stitch('city')+houseName(next)+' · '+next:'Дальше · Уровень '+next);
   const more=meet&&data.album[i]?action('trial',Stitch('paw')+(data.medals[i]?'Сложный · Лапа получена':'Сложный · За золотую лапу'),'minor'):flat('shelf',Stitch('album')+'Мой плед');
-  o.actions=(fresh&&!meet?Loom.strip(data,i,true):'')+forward+(meet?more:'')+pair(flat('post',Stitch('album')+'Открытка'),town) +(!meet&&!testing?more:'')+
+  o.actions=(fresh&&!meet?Loom.strip(data,i,true):'')+forward+(meet?more:'')+pair(flat('post',Stitch('album')+'Открытка'),town)+
+   (!meet&&!testing?(made&&data.album[i]?flat('extra'+(361+i*3),'Личная история · '+l.name):more):'')+
    (data.album[i]&&!claimed?flat('keep','Заменить плед в домике'):'')+(allHome()&&finish?flat('grand','Общая открытка со всеми котятами'):'')
  }
  show(hard?'hardWin':'result',Encore.html(o),true);
@@ -1546,51 +1584,62 @@ function postcard(){
  box(p,0,0,360,450,0,grad(p,0,450,'#0c2e40','#28596b','#102e40'));
  for(let i=0;i<28;i++)glint(p,(i*151+17)%360,10+(i*37)%418,3+i%5,'#ffe49599');
  p.save();p.translate(58,17);Atelier.word(p);p.restore();
- const h=atLevel(mode==='result'?stageNo(game):Loom.meet[viewed]);
- txt(p,(mode==='result'?h.name+'   ·   Уровень '+stageNo(game):neighborhood(h)+'   ·   '+h.name),180,87,16,honey);
+ const h=atLevel(mode==='result'&&!side(game)?stageNo(game):Loom.meet[viewed]);
+ txt(p,(mode==='result'?(side(game)?Adventures.title(stageNo(game),testing?null:data):h.name+'   ·   Уровень '+stageNo(game)):neighborhood(h)+'   ·   '+h.name),180,87,16,honey);
  p.save();p.translate(14,111);room(p,l.cat,rows,332,211,viewed);p.restore();
  txt(p,l.name,180,359,32,honey,'#183443',4);
  txt(p,'Спокойной ночи',180,402,18,milk);
  offer(card,'klubkom-'+(viewed+1)+'.png',header('Плед из твоей партии','Открытка'),l.name+' под твоим пледом',true)
 }
-const numbered=(b,i)=>b*100+i+1;
-let pendingBook=null,bookPage=0,shelfOrigin='',shelfY=0;
+let pendingBook=null,bookPage=0,shelfOrigin='',shelfY=0,extraPage=0,extraFrom='';
+function extra(n=0){
+ if(!Number.isInteger(n)||n!==0&&(n<361||n>1000))return;
+ if(mode!=='adventures'&&mode!=='replaceRun')extraFrom=mode;
+ if(mode==='shelf')shelfY=paper.scrollTop;
+ extraPage=n;
+ const section=Adventures.page(data,n,testing);
+ const paused=n===0?Object.entries(data.journeys).flatMap(([b,j])=>{
+  if(!j.side||!j.side.turn)return [];
+  const pos=Loom.number(+b,j.side.stage);
+  return [flat('hop'+pos,'Продолжить · '+Adventures.title(pos,testing?null:data))];
+ }).join(''):'';
+ show('adventures',header(section.sub,section.title)+paused+section.html+(n?flat('extra0','Все приключения'):flat('shelf','К сюжету')))
+}
 function shelf(origin=mode){
- if(origin!=='volume'&&origin!=='rankGuide'&&origin!=='shelf'){shelfOrigin=origin;shelfY=0}
- const total=Loom.sum(data),head=Loom.focus(data);
- const rows=Kittens.books.map((l,b)=>{
-  const n=Loom.total(data,b),open=testing||Loom.open(data,b),range=(100*b+1)+'–'+(100*b+100);
-  return '<button data-do="volume'+b+'" class="volumeRow" style="--thread:'+Loom.color[b]+'" '+(!open?'disabled':b===head?'aria-current="step"':'')+'>'+
-   '<span class="binding">'+(b+1)+'</span><span><b>'+l.name+'</b><small>Уровни '+range+'</small></span>'+
-   '<span class="pageNum">'+(open?n===100?Stitch('check'):n+' / 100':'После '+b*100)+'</span>'+(open?Stitch('arrow'):'')+'</button>'
+ if(!['volume','rankGuide','shelf','adventures','replaceRun'].includes(origin)){shelfOrigin=origin;shelfY=0}
+ const total=Loom.sum(data),head=Loom.focus(data),dest=frontier(),done=total===Loom.end;
+ const rows=names.map((name,b)=>{
+  const lo=(Loom.ends[b-1]||0)+1,hi=Loom.ends[b],size=hi-lo+1;
+  const n=Loom.count(data,lo,hi),open=testing||Loom.open(data,b);
+  return '<button data-do="volume'+b+'" class="volumeRow" style="--thread:'+Loom.color[b%10]+'" '+(!open?'disabled':b===head&&!done?'aria-current="step"':'')+'>'+
+   '<span class="binding">'+(b+1)+'</span><span><b>'+name+'</b><small>'+districts[Math.floor(b/3)]+' · '+lo+'–'+hi+'</small></span>'+
+   '<span class="pageNum">'+(open?n===size?Stitch('check'):n+' / '+size:'После '+(lo-1))+'</span>'+(open?Stitch('arrow'):'')+'</button>'
  }).join('');
- show('shelf',header('Пройдено '+total+' из 1 000','Тысяча стежков')+
- (testing?'<p class="testNotice">Тестирование · прогресс не сохраняется</p>':'')+
- '<canvas id="quilt" aria-label="Твой плед из пройденных уровней"></canvas>'+
- '<p class="weft">'+(total===1000?'Последняя ниточка на месте. Твой плед готов!':'За каждый новый уровень в плед вплетается один стежок. В городе 12 локаций и 55 домиков.')+'</p>'+
- (total===1000?action('cloth','Открытка с пледом'):action('volume'+head,'Том '+(head+1)+' · '+Kittens.books[head].name))+
- action('story',Stitch('album')+'История города','minor')+(testing?flat('endTest','Вернуть обычную игру'):'')+
- '<div class="volumes">'+rows+'</div>'+flat('rarity','Редкость котят'));
+ show('shelf',header('Сюжет · '+total+' из 360','Плед города')+
+  (testing?'<p class="testNotice">Тестирование · прогресс не сохраняется</p>':'')+
+  (previousSide&&!testing?'<p class="weft" role="status">Все прежние победы сохранены. В сюжете — '+(previousWins-previousSide)+', в приключениях — '+previousSide+'.</p>':'')+
+  '<canvas id="quilt" aria-label="Плед из пройденных сюжетных уровней"></canvas>'+
+  '<p class="weft">'+(done?'Все сто котят дома. Можно заглянуть к каждому в гости.':'Следующая встреча — '+milestone(dest)+'.')+'</p>'+
+  (done?action('cloth','Открытка с пледом'):action('advance','Продолжить · '+dest+' · '+names[head]))+
+  action('extra0','Приключения · '+Loom.extra(data)+'/640','minor')+
+  '<div class="actions">'+flat('story',Stitch('album')+'Мультфильмы')+flat('rarity','Редкость')+'</div>'+
+  (testing?flat('endTest','Вернуть обычную игру'):'')+'<div class="volumes">'+rows+'</div>');
  Loom.cloth(prep(el('quilt'),320,200,2.5),data);
  paper.scrollTop=shelfY;
 }
 function volume(b){
- if(!testing&&!Loom.open(data,b))return;
+ if(!Number.isInteger(b)||b<0||b>=names.length||!testing&&!Loom.open(data,b))return;
  if(mode==='shelf')shelfY=paper.scrollTop;
  bookPage=b;
- const l=Kittens.books[b],n=Loom.total(data,b),run=data.journeys[b]?.active;
- const dest=run?.stage??Loom.front(data,b);
- const headerText='Том '+(b+1)+' · '+n+' из 100';
- let html=header(headerText,l.name)+'<p class="weft">'+l.hint+'</p>';
- {
-  html+='<div class="sampler">'+(nextMeeting(numbered(b,dest))>=0?'Встреча · '+milestone(numbered(b,dest))+' '+Loom.tag(nextMeeting(numbered(b,dest))):'Все котята дома')+'</div>'+
-   action('read'+b,(run?.turn?'Продолжить':n===100?'Снова':'Играть')+' · '+numbered(b,dest)+' · '+levels[Loom.helpers[numbered(b,dest)]].name);
-  if(n===100&&b<9)html+=action('volume'+(b+1),'Дальше · Том '+(b+2),'minor');
-  for(const id of b?[b+2]:[0,1,2]){
-   for(const h of lane(id))html+=steps(h,numbered(b,dest),h.name+' · '+h.first+'–'+h.last)
-  }
- }
- show('volume',html.replace('<section class="stops">','<p class="weft">Сердечко отмечает встречу с котёнком.</p><section class="stops">'))
+ const lo=(Loom.ends[b-1]||0)+1,hi=Loom.ends[b],total=Loom.count(data,lo,hi);
+ const dest=total===hi-lo+1?lo:clamp(frontier(),lo,hi);
+ let html=header(districts[Math.floor(b/3)]+' · '+total+' из '+(hi-lo+1),names[b]);
+ html+='<div class="sampler">Встреча · '+milestone(dest)+' '+Loom.tag(nextMeeting(dest))+'</div>';
+ if(canPlay(dest))html+=action('hop'+dest,(Loom.has(data,dest)?'Повторить':'Играть')+' · '+dest+' · '+levels[Loom.helpers[dest]].name);
+ html+='<p class="weft">Сердечко отмечает встречу с котёнком.</p>';
+ for(const h of lane(b))html+=steps(h,dest,h.name+' · '+h.first+'–'+h.last);
+ if(b<11&&(testing||Loom.open(data,b+1)))html+=action('volume'+(b+1),names[b+1]+' '+Stitch('arrow'),'minor');
+ show('volume',html)
 }
 function rankGuide(){
  rankOrigin=mode;
@@ -1599,32 +1648,33 @@ function rankGuide(){
   const ids=levels.map((_,i)=>i).filter(i=>Loom.rank(i)===t);
   return '<div class="tierLine">'+Loom.tag(ids[0])+'<b>'+ids.filter(i=>home.includes(i)).length+' из '+ids.length+'</b><p>'+t.hint+'</p></div>'
  }).join('');
- show('rankGuide',header('Котята · '+home.length+' из 100','Редкость')+'<p class="weft">Сто встреч за десять томов. Победи на его уровне, и он поселится в городе. Редкость известна заранее.</p>'+entries+action('back','Понятно'))
+ show('rankGuide',header('Котята · '+home.length+' из 100','Редкость')+'<p class="weft">Сто котят в двенадцати локациях. У каждого есть свой уровень встречи. После победы котёнок поселится в городе.</p>'+entries+action('back','Понятно'))
 }
 let rankOrigin='';
 function clothCard(){
- if(Loom.sum(data)!==1000)return;
+ if(Loom.sum(data)!==Loom.end)return;
  const card=document.createElement('canvas'),ctx=prep(card,360,352,3);
  box(ctx,0,0,360,352,0,'#153949');ctx.save();ctx.translate(58,13);Atelier.word(ctx);ctx.restore();
  ctx.save();ctx.translate(20,84);Loom.cloth(ctx,data);ctx.restore();
- txt(ctx,'Тысяча стежков',180,316,23,milk);
- postOrigin=mode;offer(card,'klubkom-1000.png',header('Все десять томов','Тысяча стежков'),'Котёнок смотрит на маяк у моря')
+ txt(ctx,'Плед города',180,316,23,milk);
+ postOrigin=mode;offer(card,'klubkom-360.png',header('Все двенадцать локаций','Плед города'),'Котёнок смотрит на маяк у моря')
 }
 function playNumber(num,force=false){
- const [b,i]=Loom.pair(num);
  if(!canPlay(num))return;
+ const [b,i]=Loom.pair(num);
  if(game.hard)leaveHard();
  if(!force&&!game.end&&game.book===b&&game.stage===i){close();return}
  save();
- const run=journey(b),old=run.active;
- if(!testing&&!force&&old&&old.stage!==i&&old.turn>0){
+ const run=journey(b),old=num>Loom.end?run.side:run.active;
+ if(!testing&&!force&&old&&old.stage!==i&&(old.turn>0||old.queueSwap>=0)){
   pendingBook=num;confirmOrigin=mode;
-  show('replaceRun',header('Том '+(b+1),'Сменить уровень?')+'<p>Попытка на уровне '+numbered(b,old.stage)+' прервётся. Все готовые стежки останутся.</p>'+action('switchRun','Начать уровень '+num)+action('back','Назад','minor'));return
+  show('replaceRun',header(num>Loom.end?'Приключения':'Сюжет','Сменить уровень?')+'<p>Попытка «'+(num>Loom.end?Adventures.title(Loom.number(b,old.stage),testing?null:data):'Уровень '+Loom.number(b,old.stage))+'» прервётся. Все готовые стежки останутся.</p>'+action('switchRun',num>Loom.end?'Начать приключение':'Начать уровень '+num)+action('back','Назад','minor'));return
  }
  let prior=!force&&old?.stage===i?old:null;
- if(!b&&data.parked[from(i)]?.stage===i){
-  if(!force&&!prior)prior=data.parked[from(i)];
-  delete data.parked[from(i)]
+ const key=Object.keys(data.parked).find(k=>!b&&data.parked[k]?.stage===i);
+ if(key!=null&&!force&&!prior){
+  prior=data.parked[key];
+  delete data.parked[key]
  }
  restore(prior,i,false,b);resetScene();close();save()
 }
@@ -1654,7 +1704,7 @@ paper.addEventListener('click',e=>{
  if(v.startsWith('watch')){previewFilm(+v.slice(5));return}
  if(v.startsWith('text')){readPart(+v.slice(4));return}
  if(v.startsWith('volume')){volume(+v.slice(6));return}
- if(v.startsWith('read')){const b=+v.slice(4);playNumber(numbered(b,data.journeys[b]?.active?.stage??Loom.front(data,b)));return}
+ if(v.startsWith('extra')){extra(+v.slice(5));return}
  if(v.startsWith('hardplay')){hardStart(+v.slice(8));return}
  if(v.startsWith('chHard')){trials(+v.slice(6),trialFrom);return}
  if(v==='areas'){chooseArea(el('areas').hidden);return}
@@ -1681,7 +1731,7 @@ paper.addEventListener('click',e=>{
   sound:soundMenu,toggleSound:()=>{enable(!data.sound);if(data.sound)Sound.test()},
   voice:previewPurr,checkSound:()=>{enable(true);Sound.test()},
   retry,redo:()=>playNumber(Loom.meet[viewed]),restart:()=>playNumber(stageNo(game),true),
-  advance:()=>playNumber(frontier()),switchRun:()=>playNumber(pendingBook,true)
+  advance:()=>Loom.sum(data)===Loom.end?shelf():playNumber(frontier()),switchRun:()=>playNumber(pendingBook,true)
  };
  acts[v]?.()
 });

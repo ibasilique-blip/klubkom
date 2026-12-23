@@ -268,7 +268,7 @@ const hardLimits=[
 // The town's hundred residents arrive across ten books. Only the book
 // and the local board number are required to reconstruct the puzzle.
 const books=[
- {name:'Город у моря',hint:'Собери первые 100 стежков и проводи домой 19 котят Гавани.'},
+ {name:'Город у моря',hint:'Проводи домой 19 котят Гавани за 48 стежков.'},
  {name:'Зеркальный пруд',hint:'Поймай звезду прыжком. Вторая появится в отражении места, где ты отпустишь нить.'},
  {name:'Сад росы',hint:'Чередуй цветок и звезду. Цветок полей обычным броском, а звезду подхвати прыжком.'},
  {name:'След на воде',hint:'Каждый бросок переносит звезду на зеркальное место. Направь туда прыжок.'},
@@ -432,11 +432,15 @@ for(const [a,b] of [
  [itinerary[a-1],itinerary[b-1]]=[itinerary[b-1],itinerary[a-1]];
 }
 function layoutFor(i,hard,book,route){
- if(route!==12||hard&&!book||!levels[i]||!books[book])return i;
+ if((route!==12&&route!==17)||hard&&!book||!levels[i]||!books[book])return i;
  return itinerary[100*book+Number(i)];
 }
 function levelFor(i,hard=false,book=0,route=12){
- return physicalLevel(layoutFor(i,hard,book,route),hard,book);
+ const level=physicalLevel(layoutFor(i,hard,book,route),hard,book);
+ if(route!==17||hard||!level)return level;
+ const map=typeof Route==='undefined'?require('./route.js'):Route;
+ const extra=map.bonus(map.number(100*book+Number(i)+1));
+ return extra?{...level,moves:level.moves+extra}:level;
 }
 function physicalLevel(i,hard,book){
  if(book&&levels[i]&&Number.isInteger(book)&&books[book])return expedition(i,book);
@@ -517,7 +521,7 @@ class Board {
  constructor(i=0,emit=()=>{},hard=false,book=0,route=12){
   this.book=Number.isInteger(book)&&books[book]?book:0;this.imprint=0;this.gates=0;
   this.stage=i; this.hard=!this.book&&!!hard; this.layout=layoutFor(i,this.hard,this.book,route);
-  this.level=physicalLevel(this.layout,this.hard,this.book); this.emit=()=>{}; this.id=0; this.list=[]; this.rows=[]; this.stars=0;this.lit=0;
+  this.edition=route;this.level=levelFor(i,this.hard,this.book,route); this.emit=()=>{}; this.id=0; this.list=[]; this.rows=[]; this.stars=0;this.lit=0;
   this.pins=this.level.pins.map(([x,y,r])=>({x,y,r,vx:0,vy:0,pin:true})); this.t=0;
   this.sheet=this.level.rail?setRail({impact:0},this.level.rail,this.level.rail[3]):null;
   this.gift=0;this.turn=0;this.next=0;this.block=0;this.end='';this.danger=0;this.chain=0;this.maxChain=0; this.flying=null;this.link=null;this.pending=false;
@@ -885,12 +889,12 @@ class Board {
  }
  save(){
   const {stage,t,id,gift,turn,list,rows,stars,lit,chain,maxChain,aim,block,danger,flying,lastMerge,after,pending,sheet}=this;
-  return {...(this.layout!==stage?{route:12}:{}),...(this.book?{book:this.book,imprint:this.imprint,gates:this.gates}:{}),hard:this.hard,stage,t,id,gift,turn,list,rows,stars,lit,chain,maxChain,aim,block,danger,flying,lastMerge,after,pending,sheet,linked:!!this.link};
+  return {...(this.edition===17?{route:17}:this.layout!==stage?{route:12}:{}),...(this.book?{book:this.book,imprint:this.imprint,gates:this.gates}:{}),hard:this.hard,stage,t,id,gift,turn,list,rows,stars,lit,chain,maxChain,aim,block,danger,flying,lastMerge,after,pending,sheet,linked:!!this.link};
  }
  static load(s,emit){
   // Old snapshots, including nested rewinds, always used the stage as
   // their layout. Keep that convention until this exact attempt ends.
-  if(!s||s.route!==undefined&&s.route!==12)throw Error('save');
+  if(!s||s.route!==undefined&&s.route!==12&&s.route!==17)throw Error('save');
   const route=s.route??11;
   if(s.book!==undefined&&(!Number.isInteger(s.book)||!books[s.book]||s.book&&s.hard)||!Number.isInteger(s.stage)||!levels[s.stage]||!Array.isArray(s.list)||s.turn<0||s.turn>levelFor(s.stage,s.hard,s.book,route).moves+(s.gift===1?1:0))throw Error('save');
   if(s.book&&(!Number.isFinite(s.imprint)||s.imprint<0||s.imprint>W||!Number.isInteger(s.gates)||s.gates<0||s.gates>3))throw Error('book save');

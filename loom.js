@@ -4,10 +4,10 @@ const Loom=(()=>{
  'use strict';
  const tiers=[
   ['Обычный','#72bba6','Знакомство с корзинкой и первые узоры.'],
-  ['Необычный','#76b9da','На пути к ним нужно сделать больше стежков.'],
-  ['Редкий','#ba92d5','Особые задачи, долгие маршруты и финалы глав.'],
-  ['Звёздный','#ff977e','Первый встретится на 490-м уровне. Придётся сочетать несколько приёмов.'],
-  ['Легендарный','#ffc454','Живут в районе «Высоты». Найди их на уровнях 800, 900, 987 и 1000.']
+  ['Необычный','#76b9da','У каждого своя любимая игра и особая повадка.'],
+  ['Редкий','#ba92d5','Особые задачи и финалы глав. На крыше появится звезда.'],
+  ['Звёздный','#ff977e','Первый встретится на 173-м уровне. У дома зажгутся светлячки.'],
+  ['Легендарный','#ffc454','Меняют город навсегда. Встречи в Высотах на уровнях 284, 322, 355 и 360.']
  ].map(([name,color,hint],index)=>({name,color,hint,index}));
  // The tiers belong to residents, not to the matching colours. Fixed IDs
  // keep old collections intact and make the unlock path deterministic.
@@ -19,49 +19,56 @@ const Loom=(()=>{
  ];
  const rank=i=>tiers[[4,3,2,1,0][[...special,null].findIndex(a=>!a||a.includes(i+1))]];
  const color=['#f8bb68','#83d5d8','#a9db9b','#6faad7','#ff885d','#ec9baf','#b8a4e3','#f4ca54','#97cdcf','#f5e2be'];
- // Each nesting level is a location, a house, then the absolute levels
- // of the kittens who live there. Every last stitch brings someone home.
- const homes=[
-  [[1,2,3],[4,5],[8,13]],
-  [[18,22],[28,35],[40,47]],
-  [[55,63],[72],[82],[91,100]],
-  [[109,121],[131,144],[158],[167,179],[192,200]],
-  [[211,221],[235],[244,257],[267,279],[288,300]],
-  [[310,321],[334,343],[355,365],[378],[386,400]],
-  [[413],[424,436],[444,457],[467,478],[490,500]],
-  [[510,522],[533,542],[555],[567,577],[586,600]],
-  [[608,621],[630,642],[653,663],[674,686],[700]],
-  [[712,721],[735],[744,756],[769,779],[787,800]],
-  [[809,820],[833,843],[855,864],[878],[888,900]],
-  [[910,922],[931,942],[955,963],[973,987],[1000]]
- ];
- const meet=homes.flat(2),houseEnds=homes.map(area=>area.map(h=>h[h.length-1]));
- // Fixed weaving turns. A helper is always from a previous rescue; a
- // new arrival takes the next turn before the older friends join in again.
+ // Story positions change. The keys in a save still name the original
+ // board, so old scores, stickers, trials and film access travel together.
+ const route=typeof Route==='undefined'?require('./route.js'):Route;
+ const meet=route.meet, end=meet[meet.length-1];
+ const sizes=[[3,2,2],[2,2,2],[2,1,1,2],[2,2,1,2,2],[2,1,2,2,2],[2,2,2,1,2],[1,2,2,2,2],[2,2,1,2,2],[2,2,2,2,1],[2,1,2,2,2],[2,2,2,1,2],[2,2,2,2,1]];
+ let tenant=0;
+ const houseEnds=sizes.map(area=>area.map(count=>meet[(tenant+=count)-1]));
+ const ends=houseEnds.map(row=>row.at(-1));
  const helpers=[],plots=meet.map(()=>[]);
+ const harbour={6:4,7:0,9:4,10:1,11:2,12:3,14:5,16:6};
  let newest=-1;
- for(let n=1;n<=1000;n++){
+ for(let n=1;n<=end;n++){
   if(n===meet[newest+1])newest++;
-  let i=newest;
-  if(n>meet[newest]+1){
-   const order=(n*37+Math.floor(n/9)*11)%(newest+1);
-   i=order;
-   for(let j=0;j<=newest;j++){
-    const id=(order+j)%(newest+1);
-    if(plots[id].length<plots[i].length&&(helpers[n-1]!==id||!j))i=id
-   }
-   if(helpers[n-1]===i)i=(i+1)%(newest+1);
-  }
+  const i=harbour[n]??newest;
   helpers[n]=i;plots[i].push(n)
  }
  const guestAt=n=>meet.findIndex(m=>m>=n);
- const pair=n=>[Math.floor((n-1)/100),(n-1)%100];
- function won(d,b,i){return !!d.journeys[b]?.done?.[i]}
- function total(d,b){return Object.keys(d.journeys[b]?.done||{}).length}
- function sum(d){let n=0;for(let b=0;b<10;b++)n+=total(d,b);return n}
- function open(d,b){return Number.isInteger(b)&&b>=0&&b<10&&(b===0||total(d,b-1)===100&&open(d,b-1))}
- function front(d,b){let i=0;while(i<99&&won(d,b,i))i++;return i}
- function focus(d){let b=0;while(b<9&&total(d,b)===100)b++;return b}
+ const pair=n=>{const s=route.source(n)-1;return [Math.floor(s/100),s%100]};
+ const number=(b,i)=>route.number(100*b+i+1);
+ function won(d,b,i){return !!d.journeys?.[b]?.done?.[i]}
+ const keys=Array.from({length:1000},(_,i)=>pair(i+1));
+ function has(d,n){const k=keys[n-1];return !!k&&won(d,k[0],k[1])}
+ function count(d,lo,hi){let result=0;for(let n=lo;n<=hi;n++)if(has(d,n))result++;return result}
+ function sum(d){return count(d,1,end)}
+ function extra(d){return count(d,end+1,1000)}
+ function frontier(d){let n=1;while(n<end&&has(d,n))n++;return n}
+ function chapter(n){return ends.findIndex(x=>x>=n)}
+ function open(d,id){return Number.isInteger(id)&&id>=0&&id<ends.length&&(id===0||frontier(d)>ends[id-1]||count(d,ends[id-1]+1,ends[id])>0)}
+ function focus(d){return chapter(frontier(d))}
+ // A first launch after upgrading can have a side board in the old active
+ // slot. Separate attempts so that a visit never replaces a story game.
+ function migrate(d){
+  d.journeys??={};
+  if(!d.journeys[0]){
+   const done={};
+   for(const [id,item] of Object.entries(d.album))done[id]=item.best||item.turns;
+   d.journeys[0]={done,active:d.active?.hard?d.homeRun:d.active};
+   for(const id of Object.keys(done)){
+    const kitten=meet.indexOf(number(0,+id));
+    if(kitten>=0&&!d.album[kitten])d.album[kitten]={...d.album[id]}
+   }
+  }
+  for(const [b,run] of Object.entries(d.journeys)){
+   if(run.active&&number(+b,run.active.stage)>end&&!run.side){
+    run.side=run.active;run.active=null;
+    if(+b===(d.book??0))d.inExtra=true
+   }
+  }
+  return d
+ }
  function tag(i){
   const t=rank(i);
   return '<span class="threadRank" style="--thread:'+t.color+'"><i aria-hidden="true"></i>'+t.name+'</span>'
@@ -113,8 +120,8 @@ const Loom=(()=>{
   const slots=plots[i], n=tally(d,i), code=threads[i];
   const motif=code.slice(0,-1),[base,...dyes]=fabrics[+code.slice(-1)];
   const partner=['leaf','stone','heart','star','rose','drop','bow','moon','paw','bell'][(i*7+Math.floor(i/10))%10];
-  const many=slots.length>12,step=Math.min(22,203/slots.length);
-  const tilt=(i%5-2)*4,scale=many?.76:slots.length===1?1.8:1.04;
+  const many=slots.length>12,step=Math.min(37,203/slots.length);
+  const tilt=(i%5-2)*4,scale=many?.76:slots.length===1?1.8:1.4;
   const marks=slots.map((number,j)=>{
    const have=won(d,...pair(number)),sign=j%2?-1:1;
    const x=(116+(j-(slots.length-1)*.5)*step).toFixed(1);
@@ -143,7 +150,7 @@ const Loom=(()=>{
   c.clip();c.lineCap='round';
   const star=[[2,6],[5,3],[10,7],[12,2],[15,5],[17,8],[19,3],[22,6],[26,1],[32,7],[36,3],[38,9],[1,11]];
   for(let y=0;y<25;y++)for(let x=0;x<40;x++){
-   const k=(24-y)*40+(y%2?39-x:x),have=won(d,Math.floor(k/100),k%100);
+   const k=(24-y)*40+(y%2?39-x:x),have=has(d,1+Math.floor(k*end/1000));
    let col=['#263861','#384775','#645588','#ba7f95','#f6aa8e','#ffca8b'][Math.min(5,Math.floor(y/3))];
    const moon=(x-27)**2+(y-6)**2;
    if(moon<18)col=(x-28.6)**2+(y-4.75)**2<13?'#424b77':'#ffe6a6';
@@ -167,6 +174,6 @@ const Loom=(()=>{
   }
   c.restore()
  }
- return {meet,houseEnds,pair,helpers,plots,tally,guestAt,tiers,rank,color,won,total,sum,open,front,focus,tag,strip,cloth}
+ return {stitchArt,threads,fabrics,meet,houseEnds,ends,end,pair,number,helpers,plots,tally,guestAt,tiers,rank,color,won,has,count,sum,extra,open,frontier,focus,tag,strip,cloth,migrate}
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Loom;
