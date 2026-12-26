@@ -189,9 +189,19 @@ function title(n,data){
  const part=g.season?g.j%3+1:g.j+1;
  return label+(g.k?' '+part:'')+' · '+(n-g.a+1)+'/'+g.s.size
 }
+// Imported attempts can precede this series' unlock. Only the exact saved
+// board is playable, and completing it never counts as an earlier part.
+function paused(data,n){
+ const [book,stage]=Loom.pair(n);
+ return data.journeys?.[book]?.side?.stage===stage
+}
+function visiting(data,g){
+ for(let n=g.a;n<=g.b;n++)if(paused(data,n))return true;
+ return false
+}
 function open(data,n){
  if(!valid(n))return false;
- if(Loom.has(data,n))return true;
+ if(Loom.has(data,n)||paused(data,n))return true;
  const g=lookup[n];
  return ready(data,g)&&Loom.count(data,g.a,n-1)===n-g.a
 }
@@ -234,7 +244,7 @@ function sectionPage(data,testing){
   const done=s.list.map(g=>progress(data,g));
   const count=done.reduce((a,b)=>a+b,0),amount=s.size*s.groups;
   total+=count;patches+=done.filter(n=>n===s.size).length;
-  const allowed=s.list.filter((g,j)=>testing||done[j]||ready(data,g));
+  const allowed=s.list.filter((g,j)=>testing||done[j]||ready(data,g)||visiting(data,g));
   const live=allowed.filter(g=>testing||ready(data,g));
   const active=live.find(g=>done[g.j]>0&&done[g.j]<s.size)||
    live.find(g=>done[g.j]<s.size)||live[0]||allowed[0];
@@ -275,9 +285,9 @@ function choose(data,current,available,testing){
 function page(data,n=0,testing=false){
  if(!valid(n))return sectionPage(data,testing);
  const g=lookup[n],{s,k,a,b,j}=g;
- if(!testing&&!ready(data,g)&&!progress(data,g))return sectionPage(data,testing);
+ if(!testing&&!ready(data,g)&&!progress(data,g)&&!visiting(data,g))return sectionPage(data,testing);
  const mystery=!testing&&hidden(g,data);
- const done=progress(data,g),total=s.size,available=s.list.filter(t=>testing||ready(data,t)||progress(data,t));
+ const done=progress(data,g),total=s.size,available=s.list.filter(t=>testing||ready(data,t)||progress(data,t)||visiting(data,t));
  const where=available.indexOf(g),prev=available[where-1],following=available[where+1];
  const arrow=(to,back)=>'<button aria-label="'+(back?'Назад':'Вперёд')+'" '+(to?'data-do="extra'+to.a+'"':'disabled')+'>'+Stitch(back?'prev':'arrow')+'</button>';
  let tiles='',lines='',first=0;
@@ -296,7 +306,7 @@ function page(data,n=0,testing=false){
   (mystery?'<p class="weft">Уровни можно повторить. Кто их герой, узнаешь после встречи в городе.</p>':done===total?badge(data,n):!done?'<p class="weft">'+info+'</p>':!first?
    '<p class="weft">Пройденные части можно повторить. Остальные откроются после '+(k?s.gate+' побед в сюжете':'встречи с котёнком')+'.</p>':'')+
   '<section class="stops"><div'+(!k?' class="adv-three"':'')+'>'+tiles+'</div></section>'+
-  (first?'<button class="action" data-do="hop'+first+'">'+(done?'Продолжить':'Начать')+' · Часть '+(first-a+1)+'</button>':'')+
+  (first?'<button class="action" data-do="hop'+first+'">'+(done||paused(data,first)?'Продолжить':'Начать')+' · Часть '+(first-a+1)+'</button>':'')+
   (lines?'<ol class="adv-text">'+lines+'</ol>':'')+
   (available.length>1?choose(data,g,available,testing):'')+'</div>';
  return {title:mystery?'Кто здесь живёт?':g.story[0],sub:index,html}

@@ -2,7 +2,7 @@
 // Keep each GitHub Pages project isolated on a shared host.
 const ROOT = self.registration.scope;
 const PREFIX = 'klubkom:' + ROOT + ':';
-const CACHE = PREFIX + 'v17-stitches';
+const CACHE = PREFIX + 'v18-stitches';
 // These are independent of the app shell. Keep downloaded episodes when
 // the shell changes. Revisions have separate URLs and cannot be mixed.
 const FILMS = PREFIX + 'films';
@@ -91,20 +91,20 @@ const FILES = [
   "encore.css?v=10",
   "encore.js?v=11",
   "route.js?v=17",
-  "engine.js?v=17",
+  "engine.js?v=18",
   "fabric.js?v=9",
   "game.css?v=9",
-  "adventures.js?v=17",
-  "game.js?v=17",
+  "adventures.js?v=18",
+  "game.js?v=18",
   "grand.js?v=9",
   "guide.css?v=14",
-  "guide.js?v=17",
+  "guide.js?v=18",
   "harbour.js?v=9",
   "icon-192.png",
   "icon-512.png",
   "icon.svg?v=9",
   "index.html",
-  "install.js",
+  "install.js?v=18",
   "lanes.css?v=14",
   "late.js?v=14",
   "life.js?v=9",
@@ -114,8 +114,8 @@ const FILES = [
   "manifest.webmanifest",
   "map.webp?v=9",
   "nunito.ttf",
-  "pocket.css?v=11",
-  "pocket.js?v=17",
+  "pocket.css?v=18",
+  "pocket.js?v=18",
   "quiet.css?v=9",
   "quiet.js?v=9",
   "residents.js?v=13",
@@ -130,10 +130,49 @@ const FILES = [
 ].map(file => new URL(file, ROOT).href);
 const HOME = new URL('index.html', ROOT).href;
 
+const AUDIO = FILES.filter(url => url.startsWith(ROOT+'audio/'));
+const CORE = FILES.filter(url => !AUDIO.includes(url));
+const reload = url => new Request(url, {cache:'reload'});
+let loading;
+function fillAudio(cache, urls) {
+  if (loading) return loading;
+  const pending = [...urls];
+  async function load() {
+    while (pending.length) {
+      const url = pending.shift();
+      try {
+        const signal = globalThis.AbortSignal?.timeout?.(10000);
+        await cache.addAll([new Request(url, {cache:'reload',signal})]);
+      } catch {} // Keep the entire shell and all other sounds.
+    }
+  }
+  loading = Promise.all(Array.from({length:6},load)).finally(() => {loading=undefined});
+  return loading;
+}
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache =>
-    cache.addAll(FILES.map(url => new Request(url, {cache:'reload'})))
-  ));
+  event.waitUntil((async () => {
+    const cache=await caches.open(CACHE);
+    await cache.addAll(CORE.map(reload));
+    await fillAudio(cache,AUDIO);
+  })());
+});
+self.addEventListener('message', event => {
+  if (event.data?.type!=='offline-status' || !event.source) return;
+  event.waitUntil((async () => {
+    const result={type:'offline-status',version:18,ready:false,missing:AUDIO.length};
+    try {
+      const cache=await caches.open(CACHE);
+      const entries=async()=>new Set((await cache.keys()).map(req=>req.url));
+      let saved=await entries();
+      if(event.data.retry){
+        await fillAudio(cache,AUDIO.filter(url=>!saved.has(url)));
+        saved=await entries();
+      }
+      result.ready=CORE.every(url=>saved.has(url));
+      result.missing=AUDIO.filter(url=>!saved.has(url)).length;
+    } catch {}
+    event.source.postMessage(result);
+  })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

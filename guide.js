@@ -285,7 +285,8 @@ function cueFor(g,p,drag){
   if(state.tested&&!hit)return warmUp(g,p,drag,'Путь свободен','Целься в такого же котёнка.');
   if(state.tested&&hit){
    const goal=matching(g);
-   return signed(['Пуговица пружинит',goal?'Веди палец к паре, чтобы обойти пуговицу.':'Пунктир покажет, куда отскочит котёнок.'],{x:goal?.x,marks:goal?[[goal.a.x,goal.a.y,goal.a.r+7]]:[]})
+   const tip=p.path.length>2?'Пунктир покажет, куда отскочит котёнок.':'Пунктир покажет место удара. Попробуй обойти пуговицу.';
+   return signed(['Пуговица пружинит',goal?'Веди палец к паре, чтобы обойти пуговицу.':tip],{x:goal?.x,marks:goal?[[goal.a.x,goal.a.y,goal.a.r+7]]:[]})
   }
   return signed(['Попробуй прицелиться','Не отпуская, веди котёнка к пуговице.'],{x:pin.x+10,marks:[[pin.x,pin.y,pin.r+7]]})
  }

@@ -518,7 +518,7 @@ function countLights(mask){
  return n
 }
 class Board {
- constructor(i=0,emit=()=>{},hard=false,book=0,route=12){
+ constructor(i=0,emit=()=>{},hard=false,book=0,route=12,restoring=false){
   this.book=Number.isInteger(book)&&books[book]?book:0;this.imprint=0;this.gates=0;
   this.stage=i; this.hard=!this.book&&!!hard; this.layout=layoutFor(i,this.hard,this.book,route);
   this.edition=route;this.level=levelFor(i,this.hard,this.book,route); this.emit=()=>{}; this.id=0; this.list=[]; this.rows=[]; this.stars=0;this.lit=0;
@@ -526,6 +526,9 @@ class Board {
   this.sheet=this.level.rail?setRail({impact:0},this.level.rail,this.level.rail[3]):null;
   this.gift=0;this.turn=0;this.next=0;this.block=0;this.end='';this.danger=0;this.chain=0;this.maxChain=0; this.flying=null;this.link=null;this.pending=false;
   this.lastMerge=-2;this.after=0; this.queue=[];this.seed=10091+this.layout*127;this.makeQueue();
+  // A loaded snapshot supplies its entire settled layout. Skip 240 unused
+  // physics steps per parked board while checking or restoring a profile.
+  if(restoring){this.emit=emit;this.aim=W/2;return}
   this.level.start.forEach(([x,k,b],j)=>this.add(k,x,B-R[k]-(j>=5?104:0),!!b));
   for(let n=0;n<240;n++)this.integrate(STEP,true);
   this.emit=emit;this.aim=this.suggest();
@@ -607,11 +610,12 @@ class Board {
   const lamps=this.level.lamps;
   if(!lamps||!this.link||!Number.isFinite(x))return 0;
   x=clamp(x,this.safeX,W-this.safeX);
+  const s=this.sheetAt(x),a=this.projectCat(this.link[0],s),b=this.projectCat(this.link[1],s);
   let mask=0;
   for(let i=0;i<lamps.length;i++){
    if(this.lit&(1<<i))continue;
    const lx=lamps[i][0],ly=lamps[i][1];
-   if(threadTouches(this.link[0],x,lx,ly)||threadTouches(this.link[1],x,lx,ly))mask|=1<<i;
+   if(threadTouches(a,x,lx,ly)||threadTouches(b,x,lx,ly))mask|=1<<i;
   }
   return mask;
  }
@@ -629,6 +633,13 @@ class Board {
  sheetAt(x=this.aim){
   if(!this.sheet||!this.link)return this.sheet;
   return setRail({impact:0},this.level.rail,(this.level.inverse?-1:1)*Math.sign(x-W/2));
+ }
+ // Use the same projected contact for the guide, the thread and the launch.
+ // Trying an aim must leave the seated kittens on the original sheet.
+ projectCat(a,s){
+  if(!s||s===this.sheet||a.pin)return a;
+  const y=ride(a,this.sheet,s);
+  return y===a.y?a:{...a,y}
  }
  moveSheet(){
   const s=this.sheet,flight=this.flying,prev={...s};
@@ -650,7 +661,7 @@ class Board {
   for(let i=0;i<all;i++){
    const a=i<count?this.list[i]:pins[i-count];
    if(this.link?.includes(a))continue;
-   const cy=carried&&!a.pin?ride(a,this.sheet,s):a.y;
+   const cy=this.projectCat(a,s).y;
    if(carried)carried[i]=cy;
    const dx=a.x-x,sum=a.r+r;if(Math.abs(dx)>=sum)continue;
    const yy=cy-Math.sqrt(sum*sum-dx*dx);
@@ -744,7 +755,8 @@ class Board {
     if(pin)this.emit('hit',{x:pin.x,y:pin.y,pinX:pin.x,pinY:pin.y,speed:160});
    }
    this.list=this.list.filter(c=>c!==a&&c!==b);
-   this.flying={a,b,x,y:Math.max(R[a.k+1]+12,64),age:0};
+   const s=this.sheetAt(x);
+   this.flying={a:this.projectCat(a,s),b:this.projectCat(b,s),x,y:Math.max(R[a.k+1]+12,64),age:0};
    if(this.level.lamps)this.flying.mask=this.lampHits(x);
    if(this.sheet){
     this.flying.initialTilt=this.sheet.tilt;
@@ -873,7 +885,7 @@ class Board {
   this.t+=dt;this.integrate(dt);
   const pair=this.pair(); this.pending=!!pair;
   if(this.complete){
-   this.after+=dt;
+   this.after=Math.min(1,this.after+dt);
    if(this.after>.84&&this.t-this.lastMerge>.32){this.end='win';this.emit('end',this.end)}
    return;
   }
@@ -898,7 +910,7 @@ class Board {
   const route=s.route??11;
   if(s.book!==undefined&&(!Number.isInteger(s.book)||!books[s.book]||s.book&&s.hard)||!Number.isInteger(s.stage)||!levels[s.stage]||!Array.isArray(s.list)||s.turn<0||s.turn>levelFor(s.stage,s.hard,s.book,route).moves+(s.gift===1?1:0))throw Error('save');
   if(s.book&&(!Number.isFinite(s.imprint)||s.imprint<0||s.imprint>W||!Number.isInteger(s.gates)||s.gates<0||s.gates>3))throw Error('book save');
-  const g=new Board(s.stage,emit,s.hard,s.book,route);
+  const g=new Board(s.stage,emit,s.hard,s.book,route,true);
   for(let k of Object.keys(g.save()))if(k!=='linked'&&s[k]!==undefined)g[k]=s[k];
   if(g.book)g.syncBook();
   if(s.linked)g.link=g.pair();

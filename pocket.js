@@ -34,7 +34,7 @@ function rows(rs){
 }
 // Narrow numeric schemas keep arbitrary strings, object keys and unbounded
 // drawing loops out of game state, including a snapshot nested inside undo.
-function validate(data,engine){
+function validate(data,engine,onRepair){
  shape(data,'album medals stars snow mix active where parked trials favorite homeRun guest quietPrefs book journeys cinema guided','freeHarbour sound started inExtra');
  optional(data.guided,n=>integer(n,0,2147483647));
  optional(data.cinema,n=>integer(n,0,16383));
@@ -51,7 +51,7 @@ function validate(data,engine){
   integer(s.lit??0,0,(1<<(l.lamps?.length||0))-1);
   integer(s.chain,0,256);integer(s.maxChain,s.chain,256);
   number(s.aim,0,344);number(s.block,0,2);number(s.danger,0,1e9);
-  number(s.lastMerge,-10,1e9);number(s.after,0,1);
+  number(s.lastMerge,-10,1e9);number(s.after,0,Math.max(1,s.t));
   optional(s.imprint,n=>number(n,0,344));optional(s.gates,n=>integer(n,0,3));
   optional(s.queueSwap,n=>integer(n,-1,s.turn));
   if(s.order!==undefined){
@@ -91,6 +91,16 @@ function validate(data,engine){
    if(s.sheet||f.initialTilt!==undefined||f.dir!==undefined){
     number(f.initialTilt,-1.001,1.001);integer(f.dir,-1,1)
    }
+  }
+  // The import preview and the running game must accept exactly the same
+  // snapshots, including later books and the undo slot.
+  let board;
+  try{board=engine.Board.load(s,()=>{})}
+  catch{throw Error('Невозможно продолжить партию. Проверь файл сохранения.')}
+  if(s.after>0){
+   // Older versions could keep waiting for late merges after crossing 1s.
+   check(board.complete&&!s.linked&&!s.flying);
+   if(s.after>1){s.after=1;onRepair?.()}
   }
   if(s.rewind!=null){
    check(!undo&&s.rewind.stage===s.stage&&s.rewind.route===s.route&&!s.hard&&!s.rewind.hard);
@@ -140,35 +150,52 @@ function create(storage,engine){
  const store=()=>storage||localStorage;
  const rules=()=>engine||Kittens;
  let raw,warning='',loading=false;
+ let repaired=false;
+ // Only the on-device record can contain a rollback slot. Public files keep
+ // their original format and never include a second player's backup.
+ function unpack(text){
+  const value=JSON.parse(text);
+  plain(value);delete value._before;
+  repaired=false;
+  return validate(value,rules(),()=>{repaired=true})
+ }
  function read(key){
   try{raw=store().getItem(key);warning=''}
   catch{warning=unavailable;return null}
   if(raw===null)return null;
-  try{return validate(JSON.parse(raw),rules())}
+  try{return unpack(raw)}
   catch{warning=corrupt;return null}
  }
  function commit(key,value,replacing,reset=false){
   // A reloading app still gets pagehide and visibilitychange. Do not let
   // those autosaves overwrite a confirmed import or reset with the old board.
   if(loading)return true;
-  if(!replacing&&warning===corrupt)return false;
+  if(!replacing&&(warning===corrupt||warning===changed))return false;
   try{
    const local=store(),current=local.getItem(key);
    if(raw!==undefined&&raw!==current){warning=changed;return false}
    if(raw===undefined&&current!==null){warning=changed;return false}
-   const next=JSON.stringify(value);
-   if(replacing&&!reset&&current!==null)local.setItem(key+'.before',current);
-   if(next!==current)local.setItem(key,next);
-   if(reset){
-    // Never clear storage shared with another Pages app. Write the fresh
-    // record first so a failed write also leaves the old backup intact.
-    try{local.removeItem(key+'.before')}
-    catch(e){
-     if(current===null)local.removeItem(key);else local.setItem(key,current);
-     throw e
-    }
+   // Save the exact serialised state that passed validation. An import
+   // switches the live game and its rollback slot in one atomic setItem.
+   const nextValue=validate(JSON.parse(JSON.stringify(value)),rules());
+   if(reset)nextValue._before=null;
+   else if(replacing){
+    try{nextValue._before=current===null?previous(key):unpack(current)}
+    catch{nextValue._before=previous(key)}
+   }else if(current!==null){
+    const disk=JSON.parse(current);
+    if(repaired&&!previous(key)){
+     // Retain the exact pre-repair snapshot until the next import. A valid
+     // existing rollback slot always has priority over this extra copy.
+     delete disk._before;nextValue._before=disk
+    }else if('_before' in disk)nextValue._before=disk._before
    }
-   raw=next;warning='';loading=replacing;return true
+   const next=JSON.stringify(nextValue);
+   if(local.getItem(key)!==current){warning=changed;return false}
+   if(next!==current)local.setItem(key,next);
+   // Legacy rollback data is superseded only after a successful switch.
+   if(replacing)try{local.removeItem(key+'.before')}catch{}
+   repaired=false;raw=next;warning='';loading=replacing;return true
   }catch{warning=unavailable;return false}
  }
  function reset(key,{sound,mix,quietPrefs}){
@@ -178,6 +205,11 @@ function create(storage,engine){
  }
  function previous(key){
   try{
+   let saved;
+   try{saved=JSON.parse(raw)}catch{}
+   if(saved&&Object.hasOwn(saved,'_before')){
+    return saved._before===null?null:validate(saved._before,rules())
+   }
    const prior=store().getItem(key+'.before');
    if(prior&&prior!==raw)return validate(JSON.parse(prior),rules())
   }catch{}
@@ -187,6 +219,10 @@ function create(storage,engine){
   read,write:(key,data)=>commit(key,data,false),
   get available(){return !warning},get warning(){return warning},
   previous,decode:t=>decode(t,rules()),encode,
+  download:(value,note)=>{
+   try{const text=encode(value);decode(text,rules());download(makeFile(text),note)}
+   catch{note('Не удалось проверить копию. Оставь вкладку открытой.')}
+  },
   restore:(key,v)=>commit(key,validate(v,rules()),true),
   reset,html,mount:(paper,key,data,askReset=false)=>mount(api,paper,key,data,askReset)
  };
@@ -230,6 +266,21 @@ function html(){
  <button id="saveCancel" class="action minor">Оставить как есть</button>
  </div><div id="saveMessage" role="status"></div>`
 }
+function makeFile(text){
+ const at=new Date(),month=n=>String(n).padStart(2,'0');
+ const filename='klubkom-'+at.getFullYear()+'-'+month(at.getMonth()+1)+'-'+month(at.getDate())+'-'+month(at.getHours())+month(at.getMinutes())+'.json';
+ const blob=new Blob([text],{type:'application/json'});
+ return {filename,blob}
+}
+function download({filename,blob},note){
+  try{
+   const a=document.createElement('a');a.hidden=true;
+   const url=URL.createObjectURL(blob);a.href=url;a.download=filename;
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+   note('Проверь папку загрузок. Файл называется '+filename)
+  }catch{note('Не удалось скачать копию. Проверь разрешение на загрузку файлов.')}
+}
 function mount(api,paper,key,data,askReset){
  const $=id=>paper.querySelector('#'+id),note=s=>$('saveMessage').textContent=s;
  const [levels,cats,paws]=totals(data);
@@ -244,18 +295,8 @@ function mount(api,paper,key,data,askReset){
  ctx.scale(2,2);ctx.lineCap='round';ctx.lineJoin='round';
  Art.cat(ctx,Kittens.levels[id].cat,50,44,38,{id,face:'smile',tilt:-.09});
  Art.blanket(ctx,10,63,80,27,data.album[id]?.rows||[{k:4,span:66,x:170},{k:1,span:84,x:178,star:true}]);
- const at=new Date(),month=n=>String(n).padStart(2,'0');
- const filename='klubkom-'+at.getFullYear()+'-'+month(at.getMonth()+1)+'-'+month(at.getDate())+'-'+month(at.getHours())+month(at.getMinutes())+'.json';
- const blob=new Blob([encode(data,at.getTime())],{type:'application/json'});
- const download=()=>{
-  try{
-   const a=document.createElement('a');a.hidden=true;
-   const url=URL.createObjectURL(blob);a.href=url;a.download=filename;
-   document.body.appendChild(a);a.click();a.remove();
-   setTimeout(()=>URL.revokeObjectURL(url),60000);
-   note('Проверь папку загрузок. Файл называется '+filename)
-  }catch{note('Не удалось скачать копию. Проверь разрешение на загрузку файлов.')}
- };
+ const {filename,blob}=makeFile(encode(data));
+ const saveFile=()=>download({filename,blob},note);
  let file;
  try{
   if(navigator.maxTouchPoints>0&&navigator.share&&navigator.canShare&&typeof File==='function'){
@@ -263,11 +304,11 @@ function mount(api,paper,key,data,askReset){
    if(navigator.canShare({files:[f]}))file=f
   }
  }catch{}
- $('saveDownload').hidden=!file;$('saveDownload').onclick=download;
+ $('saveDownload').hidden=!file;$('saveDownload').onclick=saveFile;
  $('saveCopy').onclick=file?async()=>{
   try{await navigator.share({files:[file]});note('Копия создана. Партия продолжается с того же места.')}
   catch(e){note(e.name==='AbortError'?'Сохранение отменено.':'Выбери «Скачать напрямую».')}
- }:download;
+ }:saveFile;
  const previous=api.previous(key);
  let pending=null;
  const confirmReset=visible=>{
@@ -312,7 +353,9 @@ function mount(api,paper,key,data,askReset){
    const {data:next,at}=api.decode(await f.text());
    if(!e.target.isConnected||$('saveTransfers').hidden)return;
    preview(next,new Date(at).toLocaleString('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}))
-  }catch{note('Эта копия не подходит. Текущая игра осталась на месте.')}
+  }catch(e){
+   note(e.message?.startsWith('Невозможно продолжить')?e.message+' Текущая игра осталась на месте.':'Эта копия не подходит. Текущая игра осталась на месте.')
+  }
  };
  $('saveReplace').onclick=()=>{
   if(!pending)return;

@@ -245,8 +245,7 @@ function evt(type,a){
 function snapshot(){
  return {...game.save(),queueSwap,strokeGift,knotGift,order:game.queue,rewound}
 }
-function save(){
- if(!game)return;
+function capture(){
  if(game.hard){
   data.active=game.end?data.homeRun:{...snapshot(),rewind:null}
  }else{
@@ -257,8 +256,25 @@ function save(){
   data.active=null;data.homeRun=null;
   data.where=from(place(game))
  }
+}
+function save(){
+ if(!game)return;
+ capture();
  if(!testing)persist=Pocket.write(KEY,data);
- dirty=false;pendingSave=0;
+ dirty=!persist;pendingSave=0;
+ saveStatus()
+}
+function saveStatus(){
+ const bar=el('saveAlert');
+ if(!bar)return;
+ const changed=bar.hidden!==persist;
+ bar.hidden=persist;
+ if(!persist)el('saveReason').textContent=Pocket.warning;
+ if(changed){
+  el('saveDetails').open=!persist;
+  document.body.classList.toggle('unsaved',!persist);
+  if(typeof requestAnimationFrame==='function'&&typeof getComputedStyle==='function')requestAnimationFrame(()=>resize())
+ }
 }
 function resetScene(){
  Life.reset();Fabric.reset();Lights.reset();combo=0;lastPair=holdNotes=prizeUntil=lightAt=lastSheet=lastHit=lastRelease=lastPreview=-5;
@@ -289,8 +305,9 @@ function restore(s,i,hard=false,book=0){
  const h=levels[hero(game)];
  game.level={...game.level,name:h.name,for:h.for,cat:h.cat,scene:h.scene,story:h.story};
 }
+const attemptStarted=(s,swap=s?.queueSwap)=>s?.turn>0||swap>=0;
 function parkTrial(){
- if(game.hard&&!game.end&&(game.turn>0||queueSwap>=0)){
+ if(game.hard&&!game.end&&attemptStarted(game,queueSwap)){
   data.trials??={};data.trials[game.stage]={...snapshot(),rewind:null}
  }
 }
@@ -312,16 +329,21 @@ function undo(){
  Guide.event(game,'undo');
  const old=rewind;restore(old,game.stage,false,game.book);rewound=true;resetScene();close();save();effect('jump',.28)
 }
+// Inspect the same return destination for the map and for leaving a trial.
+// Only a confirmed transition may consume a parked attempt.
+function routeTarget(){
+ const run=data.journeys[data.book];
+ const paused=(data.inExtra?run?.side:null)||run?.active;
+ if(paused)return {book:data.book,stage:paused.stage,saved:paused};
+ const [book,stage]=Loom.pair(frontier()),pending=data.journeys[book]?.active;
+ if(pending)return {book,stage:pending.stage,saved:pending};
+ const key=Object.keys(data.parked).find(k=>!book&&data.parked[k]?.stage===stage);
+ return {book,stage,key,saved:key!=null?data.parked[key]:null}
+}
 function resumeRoute(){
- const run=journey(data.book);
- const paused=(data.inExtra?run.side:null)||run.active;
- if(paused){restore(paused,paused.stage,false,data.book);return}
- const [b,i]=Loom.pair(frontier()),pending=journey(b).active;
- if(pending){restore(pending,pending.stage,false,b);return}
- const key=Object.keys(data.parked).find(k=>!b&&data.parked[k]?.stage===i);
- const parked=key!=null?data.parked[key]:null;
- if(parked)delete data.parked[key];
- restore(parked,i,false,b)
+ const {book,stage,saved,key}=routeTarget();
+ if(key!=null)delete data.parked[key];
+ restore(saved,stage,false,book)
 }
 if(data.active?.hard)restore(data.active,data.active.stage,true);
 else resumeRoute();
@@ -465,9 +487,10 @@ function hud(){
   el('spoken').textContent=l.name+'. '+done+' из '+n+(l.beacon?'. Зажжено фонарей '+g.lightCount+' из '+l.lamps.length:'')+'. Осталось ходов '+g.left+'. '+title+'. '+sub;
  }
 }
-// The preview and flight use the same visual spring. The real rail finishes
-// its motion in the simulation. Never advance the board while aiming.
+// On lamp boards the thread must show the scored curve even on the first
+// frame of a tilt. The fabric hem and the actual flight still animate.
 function aimRail(g,dt){
+ if(g.link&&g.level.lamps){railView=g.sheetAt();return railView}
  const s=railView||{...g.sheet},tilt=g.flying?g.flying.dir:g.link?g.sheetAt().tilt:g.sheet.tilt;
  s.tilt=reduced?tilt:s.tilt+(tilt-s.tilt)*(1-Math.exp(-dt*27));
  if(Math.abs(s.tilt-tilt)<.003)s.tilt=tilt;
@@ -477,9 +500,7 @@ function aimRail(g,dt){
  return s
 }
 function railY(g,a){
- if(!g.sheet||!railView||(!g.link&&!g.flying)||a.x<railView.x1||a.x>railView.x2)return a.y;
- const top=s=>s.y1+(a.x-s.x1)*s.m-a.r*s.len,base=top(g.sheet),y=top(railView);
- return Math.abs(a.y-base)<.7||a.y<base&&a.y>y?y:a.y
+ return g.link||g.flying?g.projectCat(a,railView).y:a.y
 }
 function thread(a,b,x,y,t){
  for(let j=0;j<2;j++){
@@ -535,8 +556,7 @@ function render(dt=0){
  const caught=g.starHit();
  if(drag)listenForAim(drag,caught,litPreview);
  Lights.drawStar(c,g,t,reduced);
- const lifted=a=>g.sheet?{x:a.x,y:railY(g,a)}:a;
- if(link)thread(lifted(link[0]),lifted(link[1]),x,64,t);
+ if(link)thread(g.projectCat(link[0],railView),g.projectCat(link[1],railView),x,64,t);
  if(preview)guide(g,preview,t);
  if(g.level.beacon)Lights.drawBoard(c,g,t,reduced);
  let marked;
@@ -604,7 +624,7 @@ function frame(ms){
    drag.tickled=true;Life.trigger(drag.kitten,'tickle')
   }
   if(clock>nextBlink){blinkTo=clock+.12;nextBlink=clock+2+Math.random()*5}
-  if(dirty&&!pendingSave)pendingSave=clock+.19;
+  if(dirty&&persist&&!pendingSave)pendingSave=clock+.19;
   if(pendingSave&&clock>=pendingSave)save();
   const busy=!!drag||clock<fastUntil||game.flying||!game.ready||fx.length||pop.length;
   // Only sprites move on idle frames. Simulation time remains independent of refresh rate.
@@ -694,7 +714,8 @@ el('friend').onclick=()=>{
 };
 document.addEventListener('keydown',e=>{
  if(mode&&e.key==='Tab'){
-  const controls=[...paper.querySelectorAll('button:not(:disabled),input,select,a[href],[tabindex="0"]')].filter(n=>n.getClientRects().length);
+  const controls=[...paper.querySelectorAll('button:not(:disabled),input,select,a[href],[tabindex="0"]'),
+   ...el('saveAlert').querySelectorAll('summary,button')].filter(n=>n.getClientRects().length);
   if(!controls.length)return;
   const i=controls.indexOf(document.activeElement);
   if(i<0||!e.shiftKey&&i===controls.length-1||e.shiftKey&&i===0){
@@ -702,6 +723,7 @@ document.addEventListener('keydown',e=>{
   }
   return
  }
+ if(e.target.closest?.('#saveAlert'))return;
  if(e.key==='Escape'){if(!mode&&!game.end)menu();else if(mode)back();return}
  if(pause()||e.target.tagName==='BUTTON'||game.end)return;
  if(['ArrowLeft','ArrowRight',' ','Enter'].includes(e.key)){
@@ -831,7 +853,8 @@ function menu(){
   action('city','В город','minor')+action('shelf','Плед города · '+Loom.sum(data)+'/360','minor')+
  '<div class="actions">'+action('story',Stitch('album')+'История','minor')+(testing?'':action('pocket',Stitch('ribbon')+'Мой прогресс','minor'))+'</div>'+
  '<div class="actions">'+flat('retry','Заново')+(testing?'':flat('resetProgress','Сбросить весь прогресс'))+'</div>'+
- (persist?'':'<p>'+Pocket.warning+'</p>')+studioControl());
+ (persist?'':'<p>'+Pocket.warning+'</p>')+'<p id="offlineStatus" role="status"></p>'+studioControl());
+ globalThis.showOfflineStatus?.();
  let taps=0,last=0;
  el('modalTitle').onclick=()=>{
   if(testing||tester)return;
@@ -1155,24 +1178,24 @@ function room(a,k,rows,w,h,i){
   restScene=ms=>paint((ms-origin)/1000)
  }
 }
+const mapRun=()=>game.hard&&game.end?routeTarget():game;
 function destination(){
- if(!game.end)return place(game);
- if(!game.hard&&game.end!=='win')return place(game);
- return Loom.guestAt(routeNumber())
+ const g=mapRun();
+ return g.end==='win'?Loom.guestAt(routeNumber()):place(g)
 }
 function routeNumber(){return frontier()}
 function routePin(){
- if(!game.end&&game.hard)return Loom.meet[game.stage];
- return game.hard||side(game)||game.end==='win'?routeNumber():stageNo(game)
+ const g=mapRun();
+ return side(g)||g.end==='win'?routeNumber():stageNo(g)
 }
 function houseName(n){return atLevel(n).name}
 function canPlay(n){
  if(!Number.isInteger(n)||n<1||n>1000)return false;
  if(testing||Loom.has(data,n))return true;
- const [b,i]=Loom.pair(n);
  if(game&&!game.hard&&stageNo(game)===n)return true;
- if(n<=Loom.end)return n<=frontier()||data.journeys[b]?.active?.stage===i;
- return data.journeys[b]?.side?.stage===i||Adventures.open(data,n)
+ if(n>Loom.end)return Adventures.open(data,n);
+ const [b,i]=Loom.pair(n);
+ return n<=frontier()||data.journeys[b]?.active?.stage===i
 }
 function completed(h){
  let done=0;
@@ -1269,6 +1292,16 @@ function mountTown(places){
 function homecoming(){
  mapView=focused=undefined;observing=false;cityFromPause=false;city(0)
 }
+function mapAction(){
+ const g=mapRun(),num=g.end==='win'?routeNumber():stageNo(g);
+ const inSide=side(g)&&g.end!=='win';
+ const started=g===game?attemptStarted(g,queueSwap):attemptStarted(g.saved);
+ const final=!g.hard&&!inSide&&Loom.sum(data)===Loom.end&&(!started||g.end==='win');
+ const label=final?'Мой плед':g.hard?'Сложный':g.end&&g.end!=='win'?'Ещё раз':started&&!g.end?'Продолжить':'Играть';
+ const subtitle=final?'360 стежков':inSide&&g.saved?Adventures.title(num,testing?null:data):inSide?'Приключение':g.hard?g.level.name:num+' · '+levels[Loom.helpers[num]].name;
+ const i=final?favorite():g.hard||inSide?hero(g):Loom.helpers[num];
+ return {id:final?'shelf':'continue',final,label,subtitle,i}
+}
 function city(p=page){
  if(!mode||mode==='pause'||mode==='result'||mode==='hardWin'){cityFromPause=mode==='pause';mapView=undefined;focused=undefined;observing=false}
  page=clamp(p,0,3);
@@ -1284,11 +1317,7 @@ function city(p=page){
   return head+'<button data-do="loc'+j+'" aria-pressed="'+(j===addresses[focused]?.loc)+'"><span>'+name+'</span><small>'+span+'</small>'+flag+'</button>'
  }).join('');
  const links=places.map(d=>'<button data-do="yard'+d.id+'" '+(d.current?'aria-current="step"':'')+'>'+d.name+' · уровни '+(d.unlockAfter+1)+'–'+d.last+' · '+(d.open?d.done+' из '+d.limit:'после уровня '+d.unlockAfter)+'</button>').join('');
- const num=game.end==='win'&&!game.hard?routeNumber():stageNo(game);
- const inSide=side(game)&&game.end!=='win';
- const final=!game.hard&&!inSide&&Loom.sum(data)===Loom.end&&(!game.turn||game.end==='win');
- const label=final?'Мой плед':game.hard?'Сложный':game.end&&game.end!=='win'?'Ещё раз':game.turn&&!game.end?'Продолжить':'Играть';
- const subtitle=final?'360 стежков':inSide?'Приключение':game.hard?game.level.name:num+' · '+levels[Loom.helpers[num]].name;
+ const {id:go,final,label,subtitle,i}=mapAction();
  const icon=(id,mark,label,style='')=>'<button id="'+id+'" class="tack '+style+'" data-do="'+id+'" title="'+label+'" aria-label="'+label+'">'+Stitch(mark)+'</button>';
  const tool=(act,ico,name,to)=>'<button class="mapMode '+act+'" data-do="'+act+'" aria-label="'+to+'"><span class="tack">'+Stitch(ico)+'</span><b>'+name+'</b></button>';
  show('city','<div class="map"><canvas id="town" aria-label="Карта города. Листай вверх и вниз. Коснись домика, чтобы выбрать уровень, или котёнка, чтобы погладить."></canvas><div class="sr">'+links+'</div></div>'+
@@ -1302,10 +1331,9 @@ function city(p=page){
  '<button id="returnHome" data-do="returnHome" hidden>'+Stitch('back')+'<span>'+(game.hard&&!game.end?'К испытанию':'К уровню '+routePin())+'</span></button>'+
  '<nav id="areas" aria-label="Перейти в локацию" hidden>'+tabs+'</nav><div class="scrollThread" aria-hidden="true"><i id="spool"></i></div>'+
  '<div id="mapDock">'+(firstVisit?'<div id="welcome" role="status"><strong>Плюша ждёт у Булочной</strong><span>Нажми «Играть», чтобы связать плед</span></div>':'')+tool('challengers','paw','Сложные','Сложные уровни')+
- '<button id="mapGo" class="'+(final?'plaid':'')+'" data-do="'+(final?'shelf':'continue')+'"><canvas aria-hidden="true" id="nextHome"></canvas><span><strong>'+label+'</strong><small>'+subtitle+'</small></span></button>'+
+  '<button id="mapGo" class="'+(final?'plaid':'')+'" data-do="'+go+'"><canvas aria-hidden="true" id="nextHome"></canvas><span><strong>'+label+'</strong><small>'+subtitle+'</small></span></button>'+
  tool('quiet','rest','Отдых','Тихая минутка')+'</div>',true);
  const ctx=prep(el('nextHome'),62,62,2.5);
- const i=final?favorite():game.hard||inSide?hero(game):Loom.helpers[num];
  cat(ctx,levels[i].cat,31,32,24.6,{id:i,face:'smile',pawL:.66,tilt:-.11,scarf:scarf()&&i===favorite()});
  const hideChoices=e=>{if(!el('areas').hidden){e.stopImmediatePropagation();chooseArea(false)}};
  el('town').addEventListener('pointerdown',hideChoices,{passive:true});
@@ -1599,7 +1627,7 @@ function extra(n=0){
  extraPage=n;
  const section=Adventures.page(data,n,testing);
  const paused=n===0?Object.entries(data.journeys).flatMap(([b,j])=>{
-  if(!j.side||!j.side.turn)return [];
+  if(!attemptStarted(j.side))return [];
   const pos=Loom.number(+b,j.side.stage);
   return [flat('hop'+pos,'Продолжить · '+Adventures.title(pos,testing?null:data))];
  }).join(''):'';
@@ -1662,14 +1690,14 @@ function clothCard(){
 function playNumber(num,force=false){
  if(!canPlay(num))return;
  const [b,i]=Loom.pair(num);
- if(game.hard)leaveHard();
- if(!force&&!game.end&&game.book===b&&game.stage===i){close();return}
- save();
- const run=journey(b),old=num>Loom.end?run.side:run.active;
- if(!testing&&!force&&old&&old.stage!==i&&(old.turn>0||old.queueSwap>=0)){
+ if(!force&&!game.hard&&!game.end&&game.book===b&&game.stage===i){close();return}
+ if(!game.hard)save();
+ const run=data.journeys[b],old=num>Loom.end?run?.side:run?.active;
+ if(!testing&&!force&&attemptStarted(old)&&old.stage!==i){
   pendingBook=num;confirmOrigin=mode;
   show('replaceRun',header(num>Loom.end?'Приключения':'Сюжет','Сменить уровень?')+'<p>Попытка «'+(num>Loom.end?Adventures.title(Loom.number(b,old.stage),testing?null:data):'Уровень '+Loom.number(b,old.stage))+'» прервётся. Все готовые стежки останутся.</p>'+action('switchRun',num>Loom.end?'Начать приключение':'Начать уровень '+num)+action('back','Назад','minor'));return
  }
+ if(game.hard)parkTrial();
  let prior=!force&&old?.stage===i?old:null;
  const key=Object.keys(data.parked).find(k=>!b&&data.parked[k]?.stage===i);
  if(key!=null&&!force&&!prior){
@@ -1679,7 +1707,7 @@ function playNumber(num,force=false){
  restore(prior,i,false,b);resetScene();close();save()
 }
 function retry(){
- if(!game.turn&&queueSwap<0){if(game.hard)hardStart(game.stage,true);else playNumber(stageNo(game),true);return}
+ if(!attemptStarted(game,queueSwap)){if(game.hard)hardStart(game.stage,true);else playNumber(stageNo(game),true);return}
  confirmOrigin='pause';
  show('confirm',header(game.level.name,'Начать заново?')+'<p>Текущая попытка прервётся. Стежки, котята и награды сохранятся.</p>'+action(game.hard?'hardRetry':'restart','Начать заново')+action('back','Отмена','minor'))
 }
@@ -1742,6 +1770,15 @@ el('audio').onclick=()=>{if(!game.end)soundMenu()};
 el('rewind').onclick=()=>{if(!game.end&&rewind&&!drag)undo()};
 el('trials').onclick=()=>{if(!game.end)trials()};
 el('help').onclick=()=>{unlockSound();if(!game.end)help()};
+el('saveRetry').onclick=save;
+el('saveExport').onclick=()=>{
+ capture();
+ Pocket.download(data,message=>{
+  el('saveDetails').open=true;
+  el('saveReason').textContent=message+' '+Pocket.warning
+ })
+};
+saveStatus();
 Harbour.init(el('sky'));
 Sound.init(data.sound,soundStatus,data.mix);
 soundscape('basket',.58);

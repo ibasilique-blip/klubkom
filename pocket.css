@@ -15,3 +15,11 @@
 #paper #saveErase:active{box-shadow:none}
 #paper #saveResetQuestion{color:#84392a;text-wrap:balance;outline:none}
 #saveResetPrompt #saveLoss{margin:8px auto}
+
+/* Keep storage failures actionable above the board and every dialog. */
+body.unsaved{padding-top:calc(46px + env(safe-area-inset-top))}
+body.unsaved #veil{top:46px}
+#saveAlert{position:fixed;z-index:20;top:0;inset-inline:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:env(safe-area-inset-top) 4px 0;background:#67291e;color:#fff7e9;font-size:clamp(13px,4vw,16px)}
+#saveAlert summary,#saveAlert button{line-height:44px;cursor:pointer;white-space:nowrap}
+#saveAlert button{color:#ffda8c;padding:0 6px;text-decoration:underline}
+#saveAlert p{position:absolute;inset-inline:0;top:100%;background:#67291e;margin:0;padding:4px 12px 10px;text-align:center;font-size:14px;text-wrap:balance;overflow-wrap:anywhere}
