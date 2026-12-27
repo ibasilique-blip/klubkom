@@ -174,6 +174,17 @@ const Loom=(()=>{
   }
   c.restore()
  }
- return {stitchArt,threads,fabrics,meet,houseEnds,ends,end,pair,number,helpers,plots,tally,guestAt,tiers,rank,color,won,has,count,sum,extra,open,frontier,focus,tag,strip,cloth,migrate}
+ function glow(c,n,width=320){
+  const scale=width/40;
+  c.save();c.scale(scale,scale);
+  c.shadowColor='#ffc554';c.shadowBlur=width/11;
+  for(let k=Math.ceil((n-1)*1000/end);k<Math.ceil(n*1000/end);k++){
+   const y=24-Math.floor(k/40),x=y%2?39-k%40:k%40;
+   Art.box(c,x+.04,y+.04,.92,.89,.15,'#ffda70','#fff9b8',.14);
+   Art.glint(c,x+.47,y+.51,.72,'#fffdda')
+  }
+  c.restore()
+ }
+ return {glow,stitchArt,threads,fabrics,meet,houseEnds,ends,end,pair,number,helpers,plots,tally,guestAt,tiers,rank,color,won,has,count,sum,extra,open,frontier,focus,tag,strip,cloth,migrate}
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Loom;

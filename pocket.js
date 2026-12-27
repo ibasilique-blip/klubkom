@@ -144,7 +144,7 @@ function decode(text,engine){
  integer(copy.at,0,8640000000000000);validate(copy.data,engine);return copy
 }
 const unavailable='Автосохранение недоступно. До закрытия игры сохрани копию в файл.';
-const changed='В другой вкладке изменился прогресс. Сохрани эту партию в файл и открой игру заново.';
+const changed='В другой вкладке изменился прогресс. Сохрани эту партию в файл. Сравнить версии можно в разделе «Мой прогресс».';
 const corrupt='Не удалось прочесть сохранение. Оно осталось на устройстве. Можно восстановить игру из файла.';
 function create(storage,engine){
  const store=()=>storage||localStorage;
@@ -218,6 +218,15 @@ function create(storage,engine){
  const api={
   read,write:(key,data)=>commit(key,data,false),
   get available(){return !warning},get warning(){return warning},
+  // Inspect the other tab without modifying raw, the rollback slot or
+  // the optimistic-write guard. Imported data is validated before display.
+  conflict(key){
+   if(warning!==changed)return null;
+   try{
+    const latest=JSON.parse(store().getItem(key));plain(latest);delete latest._before;
+    return validate(latest,rules())
+   }catch{return null}
+  },
   previous,decode:t=>decode(t,rules()),encode,
   download:(value,note)=>{
    try{const text=encode(value);decode(text,rules());download(makeFile(text),note)}
@@ -240,10 +249,17 @@ function html(){
  <div><b id="saveLevels"></b><span id="saveCats"></span><span id="savePaws"></span></div></div>
  <div id="saveFiles">
  <p id="saveInfo"></p>
+ <section id="versions" hidden>
+  <h2>Две партии</h2>
+  <p><b>В этой вкладке</b><br><span id="hereSave"></span></p>
+  <p><b>На устройстве</b><br><span id="otherSave"></span></p>
+  <button class="flat" id="otherFile">Скачать копию с устройства</button>
+  <p class="pocketHelp">Сохрани обе копии. Чтобы вернуться к партии на устройстве, открой игру заново. Другую копию можно восстановить из файла.</p>
+ </section>
  <section id="saveResetPrompt" hidden>
- <h2 id="saveResetQuestion" tabindex="-1" aria-describedby="saveLoss">Начать с первого уровня?</h2>
+ <h2 id="saveResetQuestion" tabindex="-1" aria-describedby="saveLoss">Сбросить весь прогресс?</h2>
  <p id="saveLoss">Придётся заново найти котят, вышить узоры, открыть сцены и собрать награды. Начатые партии и предыдущее сохранение на этом устройстве удалятся.</p>
- <p class="pocketHelp">Вернуть прогресс можно будет только из файла.</p>
+ <p class="pocketHelp">Сначала сохрани копию. После сброса вернуть прогресс можно только из файла.</p>
  </section>
  <button class="action" id="saveCopy">Сохранить копию в файл</button>
  <button class="flat" id="saveDownload" hidden>Скачать напрямую</button>
@@ -309,9 +325,22 @@ function mount(api,paper,key,data,askReset){
   try{await navigator.share({files:[file]});note('Копия создана. Партия продолжается с того же места.')}
   catch(e){note(e.name==='AbortError'?'Сохранение отменено.':'Выбери «Скачать напрямую».')}
  }:saveFile;
+ const other=api.conflict(key);
+ if(other){
+  $('versions').hidden=false;
+  const describe=d=>{
+   const j=d.journeys?.[d.book||0],s=(d.inExtra?j?.side:null)||j?.active;
+   const n=s&&Loom.number(d.book||0,s.stage);
+   return summary(d)+(s&&n?' · Уровень '+n+' · Сделано ходов '+s.turn:'')
+  };
+  $('hereSave').textContent=describe(data);$('otherSave').textContent=describe(other);
+  $('saveCopy').textContent='Скачать партию из этой вкладки';
+  $('otherFile').onclick=()=>api.download(other,note)
+ }
  const previous=api.previous(key);
  let pending=null;
  const confirmReset=visible=>{
+  $('versions').hidden=!other||visible;
   $('saveTransfers').hidden=$('saveInfo').hidden=visible;
   $('saveResetPrompt').hidden=$('saveResetActions').hidden=!visible;
   note('');

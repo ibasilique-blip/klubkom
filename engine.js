@@ -895,8 +895,18 @@ class Board {
   if(this.list.some(a=>a.y-a.r<LINE&&this.t-a.born>.72))this.danger+=dt;
   else this.danger=Math.max(0,this.danger-3*dt);
   if(this.danger>1.45&&!pair){this.end='full';this.emit('end',this.end);return}
-  if(!this.left&&!pair&&!this.block&&this.t-this.lastMerge>.74&&this.list.every(a=>this.t-a.born>.9&&Math.abs(a.vy)<80)){
-   this.end='moves';this.emit('end',this.end)
+  if(!this.left&&!pair&&!this.block&&this.t-this.lastMerge>.74){
+   // A kitten can roll sideways into a pair well after its first landing.
+   // Settled boards end as before. Limit the extra wait on a vibrating pile.
+   // Both speed and age survive a save, so restoring never resets the wait.
+   let rolling=false,youngest=Infinity;
+   for(const a of this.list){
+    youngest=Math.min(youngest,this.t-a.born);
+    if(a.vx*a.vx+a.vy*a.vy>14*14)rolling=true
+   }
+   if(youngest>.9&&(!rolling||youngest>2.1&&this.list.every(a=>Math.abs(a.vy)<80))){
+    this.end='moves';this.emit('end',this.end)
+   }
   }
  }
  save(){

@@ -428,16 +428,18 @@ function create(opt,nodes){
   }
   c.restore()
  }
- function paint(c,t,view,cursor,height=577){
+ function paint(c,t,view,cursor,height=577,greet=null){
   const dt=prev==null?0:min(.12,max(0,t-prev));prev=t;
   if(!reduced)update(dt,cursor);
   visible.length=toys.length=0;
   for(const a of actors){
    if(a.room||a.alpha<=.005||a.y<view-40||a.y>view+height+40)continue;
-   visible.push(animate(a,cursor))
+   const before=toys.length,q=animate(a,cursor);
+   if(greet&&q.id===0)toys.length=before;
+   visible.push(q)
   }
   visible.sort((a,b)=>a.ground-b.ground);
-  for(const q of visible)paintCat(c,q);
+  for(const q of visible){greet?.(q);paintCat(c,q)}
   for(const toy of toys)if(toy[5]>.01)prop(c,...toy)
  }
  function hit(x,y,r=26){

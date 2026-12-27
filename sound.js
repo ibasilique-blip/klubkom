@@ -15,7 +15,7 @@ let ctx,out,fxBus,scoreBus,enabled=false,sleeping=false,watch,reported='',bound=
 let phrase=null,phraseId=0,cascade=0;
 let previousType,probe,attempt=0,epoch=0,request=0,queue=[],track,petting,seaBed,reply;
 let wantedSea=false,heat=0,petId=-1,sceneKey='basket',volume=.76,music=.56,effects=.75,origin=0,petPromise,seaPromise,scorePromise;
-let retryAt=0,missing=false;
+let retryAt=0,missing=false,audition=null;
 const visible=()=>!sleeping&&!document.hidden,active=()=>enabled&&visible()&&ctx?.state==='running'&&!stalled;
 const status=()=>!enabled?'off':!Audio?'unsupported':!visible()?'waiting':blocked?'blocked':missing?'missing':active()?'ready':'waiting';
 function publish(){
@@ -119,6 +119,7 @@ function source(buffer,bus=fxBus,rate=1,loop=false,p=null){
  return v
 }
 function silence(){
+ stopPreview(true);
  ++attempt;++epoch;++request;clearTimeout(probe);waiting=false;
  if(out)out.gain.value=0;
  for(const v of activeSounds)stop(v);
@@ -127,7 +128,7 @@ function silence(){
  if(ctx&&ctx.state!=='closed')try{ctx.suspend().catch(()=>{})}catch{}
  session(false);publish()
 }
-function background(){sleeping=true;silence()}
+function background(){sleeping=true;audition?.notify?.('done');silence()}
 function foreground(){sleeping=false;publish()}
 function init(on,callback,mix={}){
  watch=callback;reported='';enabled=!!on;
@@ -208,6 +209,7 @@ function unlock(){
  return publish()
 }
 function setEnabled(on){
+ stopPreview(true);
  enabled=!!on;
  if(!enabled){silence();return publish()}
  return unlock()
@@ -296,11 +298,61 @@ function prime(keys){
  if(keys.includes('starlight'))for(const k of stars.slice(1))sample(k);
  return true
 }
-function test(){
- missing=false;setEnabled(true);
- effect('paw',.35,1,0,true);effect('paw',.23,1,.132,true);effect('bell',.39,1,.43,true);
- if(ctx&&enabled&&visible())checkClock();
- return status()
+// Neither audition changes the saved mix or wakes the score when muted.
+// One temporary route to the destination, released on exit or interruption.
+function stopPreview(replacing=false){
+ const run=audition;if(!run)return;
+ audition=null;clearTimeout(run.timer);
+ for(const v of run.voices)stop(v);
+ if(!enabled&&!replacing){
+  try{ctx?.suspend().catch(()=>{})}catch{}
+  session(false)
+ }
+}
+function preview(id,notify){
+ stopPreview(true);
+ if(!visible()||!Audio){notify?.('unsupported');return}
+ const run=audition={voices:new Set(),notify};
+ const finish=state=>{if(run===audition){stopPreview();notify?.(state)}};
+ const p=Number.isInteger(id)?profile(id):null;
+ const cues=p?[[p.key,.74,0]]:[['paw0',.35,0],['paw2',.23,.132],['bell',.39,.43]];
+ notify?.('loading');
+ run.timer=setTimeout(()=>finish('blocked'),10000);
+ try{
+  if(enabled){missing=false;unlock()}
+  else{
+   session(true);
+   if(!ctx||ctx.state==='closed')open();
+   out.gain.value=0
+  }
+  const device=ctx;
+  const ready=device.state==='running'?null:device.resume();
+  Promise.all([ready,...cues.map(([key])=>sample(key))]).then(([, ...buffers])=>{
+   if(run!==audition)return;
+   if(!visible()||device!==ctx||device.state!=='running')return finish('blocked');
+   if(buffers.some(b=>!b))return finish('missing');
+   const start=now()+.008;
+   buffers.forEach((buffer,index)=>{
+    const [,gain,delay]=cues[index],when=start+delay;
+    const v=source(buffer,device.destination,p?.rate||1,false,p);
+    run.voices.add(v);v.startAt=when;
+    v.src.onended=()=>{
+     cleanup(v);run.voices.delete(v);
+     if(!run.voices.size)finish('done')
+    };
+    if(p)playVoice(v,p,when);
+    else{v.g.gain.value=gain;v.src.start(when)}
+   });
+   notify?.('playing')
+  }).catch(()=>finish('blocked'))
+ }catch{finish('blocked')}
+}
+function test(notify){preview(null,notify)}
+function playVoice(v,p,t){
+ const a=v.g.gain,d=p.length;
+ a.setValueAtTime(0,t);a.linearRampToValueAtTime(.74,t+p.attack);
+ a.setValueAtTime(.74,t+d-.63);a.linearRampToValueAtTime(0,t+d);
+ v.src.start(t,p.offset*Math.max(0,v.src.buffer.duration-d*p.rate-.1));v.src.stop(t+d+.03)
 }
 function prepare(id){
  if(!enabled||!ctx)return;
@@ -322,11 +374,8 @@ function purr(id=0,preview=false,victory=false){
   if(!b||!active()||stamp!==epoch||request!==ticket||(!preview&&!effects))return;
   if(victory&&Date.now()-at>1500)return;
   stop(reply,.12);reply=source(b,preview?out:fxBus,p.rate,false,p);
-  const a=reply.g.gain,t=now()+(victory?.108:.008),d=p.length;
-  reply.oneShot=!preview;reply.startAt=t;
-  a.setValueAtTime(0,t);a.linearRampToValueAtTime(.74,t+p.attack);
-  a.setValueAtTime(.74,t+d-.63);a.linearRampToValueAtTime(0,t+d);
-  reply.src.start(t,p.offset*Math.max(0,b.duration-d*p.rate-.1));reply.src.stop(t+d+.03)
+  reply.oneShot=!preview;reply.startAt=now()+(victory?.108:.008);
+  playVoice(reply,p,reply.startAt)
  }),1500,preview)
 }
 function startLoop(src,key,offset=0){
@@ -413,5 +462,5 @@ function film(){
  function dispose(){closed=true;pause();buffers=null}
  return {load,sync,pause,dispose}
 }
-return {film,init,unlock,status,setEnabled,test,profile,voice,prepare,prime,effect,purr,pet,sea,quietStop,scene,mix};
+return {film,init,unlock,status,setEnabled,test,preview,stopPreview,profile,voice,prepare,prime,effect,purr,pet,sea,quietStop,scene,mix};
 })();

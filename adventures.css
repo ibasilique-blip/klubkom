@@ -38,3 +38,21 @@
  .adv-book .stops button{gap:1px}
  .adv-book .stops .pic{width:11px;height:11px}
 }
+
+/* The four badges remain usable navigation after the final chapter. */
+#lastPatch{display:block;width:min(100%,43dvh);height:auto;margin:16px auto;border-radius:18px}
+.adv-medals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:10px auto 18px;gap:12px}
+.adv-medals .adv-group{display:flex;flex-direction:column;justify-content:center;text-align:center;border:0;gap:9px;padding:4px 0}
+.adv-medals .adv-group b{font-size:clamp(13px,4vw,16px)}
+.adv-medals .adv-symbol{height:49px;width:49px;border-radius:50%}
+#advFace{display:block;width:min(128px,22dvh);height:auto;margin:12px auto 4px}
+.adv-seasons{margin:17px 0}
+.adv-season{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 2px;text-align:left;width:100%;border-bottom:1.5px dashed #cead85}
+.adv-season .adv-stamp{width:52px;height:52px}
+.adv-season small,.adv-favorite{display:block;color:#6c4237;margin-top:4px;font-size:14px}
+#advIndex canvas{display:block;width:46px;height:46px}
+#advIndex button[hidden]{display:none}
+#advIndex .adv-stamp{width:32px;height:32px}
+#advSearch{color:#183b41;width:100%;font:inherit;font-size:16px;padding:8px 10px;min-height:44px;user-select:text;-webkit-user-select:text}
+#advSearch::placeholder{color:#646960}
+#advIndex .pickSearch{margin-block:5px 12px;padding-left:4px}

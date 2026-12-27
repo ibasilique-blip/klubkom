@@ -88,3 +88,58 @@ test('An earlier campaign can credit a later episode without revealing a future 
  }
  assert.equal(Loom.extra(d),640)
 });
+test('Start, next, resume and replay reflect actions, not merely a saved board',()=>{
+ const d=fresh();earn(d,1);
+ const room=A.page(d,361);
+ assert.equal(room.portrait,0);assert.match(room.html,/4 ряда и звезда за 16 ходов/);
+ assert.ok(!room.html.includes('hop362'));
+ assert.equal(A.verb(d,361),'Начать');
+ earn(d,361);
+ assert.equal(A.verb(d,361),'Сыграть снова');
+ assert.equal(A.verb(d,362),'Дальше');
+ assert.match(A.page(d,361).html,/Дальше · Часть 2/);
+ const [b,i]=Loom.pair(362),attempt={stage:i,turn:0,queueSwap:-1};
+ (d.journeys[b]??={done:{}}).side=attempt;
+ assert.equal(A.verb(d,362),'Дальше');
+ attempt.queueSwap=0;
+ assert.equal(A.verb(d,362),'Продолжить');
+ attempt.queueSwap=-1;attempt.turn=1;
+ assert.match(A.page(d,361).html,/Продолжить · Часть 2/);
+ assert.equal(A.title(362,d),'Плюша · 2/3');
+});
+test('A seasonal visit previews the four starts without replacing an attempt',()=>{
+ const d=fresh();
+ for(let n=1;n<=143;n++)earn(d,n);
+ assert.doesNotMatch(A.seasonsPage(d).html,/adv-season"/);
+ earn(d,144);
+ assert.match(A.page(d).html,/data-do="seasons"/);
+ const sample=A.seasonsPage(d);
+ for(const season of ['Весна','Лето','Осень','Зима'])assert.ok(sample.html.includes(season));
+ for(const n of [781,811,841,871])assert.ok(sample.html.includes('data-do="extra'+n+'"'));
+ earn(d,781);
+ assert.match(A.title(782,d),/Первая капель · 2\/10/);
+ const [b,i]=Loom.pair(782);
+ d.journeys[b].side={stage:i,turn:2};
+ const raw=JSON.stringify(d);
+ assert.match(A.page(d,781).html,/Сменить сезон/);
+ assert.match(A.page(d,781).html,/Продолжить · Часть 2/);
+ A.seasonsPage(d);A.page(d,841);
+ assert.equal(JSON.stringify(d),raw);
+});
+test('All patches lead to replay. The story index pins the chosen resident and respects hidden ones',()=>{
+ const d=fresh();for(let n=1;n<=999;n++)earn(d,n);
+ assert.equal(A.page(d).finished,undefined);
+ d.favorite=99;
+ assert.match(A.page(d,361).html,/id="advSearch"/);
+ const choices=A.page(d,361).html.split('id="advSearch"').pop();
+ assert.ok(choices.indexOf('data-resident="99"')<choices.indexOf('data-resident="0"'));
+ earn(d,1000);const page=A.page(d);
+ assert.equal(page.finished,true);
+ assert.match(page.html,/extra658">Повторить историю/);
+ assert.doesNotMatch(page.html,/чтобы получить/);
+ for(const n of [361,661,781,901])assert.ok(page.html.includes('data-do="extra'+n+'"'));
+ const imported=fresh();earn(imported,1);earn(imported,658);
+ const hidden=A.page(imported,361).html;
+ assert.doesNotMatch(hidden,/Клубочек/);
+ assert.match(hidden,/Встреча на 360-м/);
+});

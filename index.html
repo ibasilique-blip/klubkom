@@ -13,15 +13,15 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <title>Клубком · Город у моря</title>
 <link rel="icon" href="icon.svg?v=9" type="image/svg+xml">
-<link rel="stylesheet" href="game.css?v=9">
-<link rel="stylesheet" href="quiet.css?v=9">
-<link rel="stylesheet" href="adventures.css?v=17">
-<link rel="stylesheet" href="loom.css?v=17">
-<link rel="stylesheet" href="pocket.css?v=18">
-<link rel="stylesheet" href="encore.css?v=10">
-<link rel="stylesheet" href="cinema.css?v=16">
+<link rel="stylesheet" href="game.css?v=19">
+<link rel="stylesheet" href="quiet.css?v=19">
+<link rel="stylesheet" href="adventures.css?v=19">
+<link rel="stylesheet" href="loom.css?v=19">
+<link rel="stylesheet" href="pocket.css?v=19">
+<link rel="stylesheet" href="encore.css?v=19">
+<link rel="stylesheet" href="cinema.css?v=19">
 <link rel="stylesheet" href="lanes.css?v=14">
-<link rel="stylesheet" href="guide.css?v=14">
+<link rel="stylesheet" href="guide.css?v=19">
 </head>
 <body>
 <div id="sky" aria-hidden="true"></div>
@@ -29,12 +29,14 @@
   <header>
     <button class="tool" id="pause" aria-label="Пауза и настройки"><canvas aria-hidden="true"></canvas></button>
     <button id="rewind" hidden aria-label="Отменить бросок один раз за партию"></button>
+    <span id="roundTitle"></span>
     <canvas id="brand" width="520" height="152" aria-label="Клубком"></canvas>
     <button id="audio" aria-label="Настроить звук"></button>
   </header>
   <div id="mission"><canvas class="swatch" id="ribbon" aria-hidden="true"></canvas>
    <button id="friend" aria-label="Погладить котёнка"><canvas id="portrait" width="170" height="160"></canvas></button>
    <div id="task"><h1 id="goal"></h1><div id="progress"><div id="meter"></div><span id="amount"></span><span id="stars"></span></div></div>
+   <canvas id="moonPath" hidden aria-hidden="true"></canvas>
    <div id="moves"><strong id="remaining"></strong><small id="turnWord">ходов</small></div>
   </div>
   <div id="play">
@@ -46,11 +48,16 @@
    <button id="next" aria-label="Поменять котят местами"><canvas id="upcoming" width="185" height="180"></canvas><small id="swapLabel">Сменить</small></button>
   </div>
   <nav id="base" aria-label="Меню игры">
-   <button id="home">Город</button>
-   <button id="trials">Сложные</button>
-   <button id="soothe">Тихая минутка</button>
-   <button id="help">Правила</button>
+   <button id="home">В город</button>
+   <button id="trials" hidden>Сложные</button>
+   <button id="soothe" hidden>Тихая минутка</button>
+   <button class="aimControl" id="aimExit" aria-label="Вернуть свободный бросок">Вручную</button>
+   <button class="aimControl" id="aimLeft" aria-label="Предыдущая цель">‹</button>
+   <button class="aimControl" id="aimFire" disabled>Бросить · 1 ход</button>
+   <button class="aimControl" id="aimRight" aria-label="Следующая цель">›</button>
+   <button id="help" aria-label="Правила">Правила</button>
   </nav>
+  <canvas id="rewardTrail" hidden aria-hidden="true"></canvas>
   <div id="message" role="status" hidden></div>
   <span id="spoken" aria-live="polite"></span>
 </main>
@@ -61,25 +68,25 @@
  <button id="saveExport">В файл</button><button id="saveRetry">Повторить</button>
 </aside>
 <script src="route.js?v=17"></script>
-<script src="engine.js?v=18"></script>
-<script src="art.js?v=12"></script>
-<script src="ui.js?v=9"></script>
+<script src="engine.js?v=19"></script>
+<script src="art.js?v=19"></script>
+<script src="ui.js?v=19"></script>
 <script src="soul.js?v=9"></script>
-<script src="sound.js?v=16"></script>
+<script src="sound.js?v=19"></script>
 <script src="breath.js?v=9"></script>
 <script src="life.js?v=9"></script>
 <script src="harbour.js?v=9"></script>
-<script src="atelier.js?v=9"></script>
+<script src="atelier.js?v=19"></script>
 <script src="fabric.js?v=9"></script>
-<script src="quiet.js?v=9"></script>
-<script src="residents.js?v=13"></script>
+<script src="quiet.js?v=19"></script>
+<script src="residents.js?v=19"></script>
 <script src="streets.js?v=13"></script>
-<script src="town.js?v=17"></script>
+<script src="town.js?v=19"></script>
 <script src="charms.js?v=10"></script>
 <script src="grand.js?v=9"></script>
 <script src="cards.js?v=9"></script>
-<script src="loom.js?v=17"></script>
-<script src="pocket.js?v=18"></script>
+<script src="loom.js?v=19"></script>
+<script src="pocket.js?v=19"></script>
 <script src="encore.js?v=11"></script>
 <script src="tales.js?v=14"></script>
 <script src="cast.js?v=14"></script>
@@ -89,9 +96,9 @@
 <script src="early.js?v=14"></script>
 <script src="late.js?v=14"></script>
 <script src="film-index.js?v=16"></script>
-<script src="cinema.js?v=17"></script>
-<script src="guide.js?v=18"></script>
-<script src="adventures.js?v=18"></script>
-<script src="game.js?v=18"></script>
-<script src="./install.js?v=18"></script>
+<script src="cinema.js?v=19"></script>
+<script src="guide.js?v=19"></script>
+<script src="adventures.js?v=19"></script>
+<script src="game.js?v=19"></script>
+<script src="./install.js?v=19"></script>
 </body></html>

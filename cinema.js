@@ -163,7 +163,7 @@ function frame(c,id,t){
 }
 function clear(){
  current?.take?.dispose();current?.poster?.();current=null;
- // The cover hands its preload to 00 and chapter 12 hands its preload to 13
+ // The cover hands off without buffering. Only chapter 12 primes the ending
  // during the same event. Release it if the player skipped to the city.
  const pending=upcoming;
  if(pending)Promise.resolve().then(()=>{if(upcoming===pending){pending.cancel();upcoming=null}});
@@ -174,8 +174,8 @@ function html(id,cover=false){
  const title=cover?'Место с краешку':names[id];
  return '<div class="reel'+(cover?' premiere':'')+'"><canvas id="cinema" aria-hidden="true"></canvas>'+
  '<div class="fTitle">'+(cover?'':ctl('holdFilm','pause','Приостановить'))+'<h1 id="modalTitle">'+(cover?title:titles[id])+'</h1>'+
- '<button data-do="skipFilm">Пропустить</button></div>'+
- (cover?'<div class="fCopy"><span>Клубком</span><strong>Место с краешку</strong></div><div class="fIntro"><div>Одна ниточка, сто котят<br>и целый город у моря.</div><button class="action" data-do="startFilm">'+Stitch('play')+'Начать историю</button></div>':
+ (cover?'':'<button data-do="skipFilm">Пропустить</button>')+'</div>'+
+ (cover?'<div class="fCopy"><canvas width="972" height="248" class="glintMark" role="img" aria-label="Клубком"></canvas><strong>Место с краешку</strong></div><div class="fIntro"><div>Одна ниточка, сто котят<br>и целый город у моря.</div><button class="action" data-do="startFilm">'+Stitch('play')+'Смотреть пролог · '+Math.ceil(durations[0])+' с</button><button class="goTown" data-do="skipFilm">Сразу в город</button></div>':
  '<div class="fSubtitle"><div role="status" aria-live="polite" id="subtitle"></div><div class="spindle"><i></i></div><button hidden data-do="finishFilm" class="action">Дальше'+Stitch('arrow')+'</button></div>')+'</div>'
 }
 function mount(host,id,cover,reduced,onDone){
@@ -273,7 +273,8 @@ function mount(host,id,cover,reduced,onDone){
  };
  if(recorded)state.poster=poster(id,wrap);
  if(cover){
-  if(recorded)warm(id)
+  const logo=wrap.querySelector('.glintMark').getContext('2d');
+  logo.scale(4,4);Atelier.word(logo)
  }else if(recorded){
   Sound.quietStop();Sound.scene(null,0);
   wrap.classList.add('loading');frame(c,id,representative[id][0]);

@@ -24,28 +24,39 @@ function swatch(c,s,f,edge,lw=2,w=400,h=92){
  draw(c,p,f,edge,lw);
  c.save();c.clip(p);weave(c,0,0,w,h,.29);c.restore()
 }
-// Drawn lettering. The о is a small knot with ears.
+// Glint 01. Share the exact stitch paths across the cover and exported cards.
+// Drawing the paths here also keeps export synchronous on a first offline open.
 function word(c){
- c.save();c.translate(8,3);c.rotate(-.021);
- const shapes=['M9 10Q6 24 9 40M30 9Q22 21 9 26M15 24Q22 27 31 39',
- 'M36 40C43 36 42 21 49 19C55 16 53 34 58 38',
- 'M63 18C64 26 66 38 73 37Q83 36 82 18C82 35 82 53 68 48',
- 'M108 8C103 14 89 6 90 29C90 45 110 43 109 30C108 18 95 19 90 28',
- 'M118 19L118 39M134 18Q128 27 119 28M124 27Q129 29 136 39',
- 'M177 39Q178 26 180 19Q181 15 189 32Q199 13 200 19Q202 29 203 38'];
- for(let [y,col,w] of [[3.6,'#16273d',12],[2.45,'#ad583d',9.7],[.5,'#ffb965',9],[0,'#fff1c9',8]]){
+ c.save();c.lineCap=c.lineJoin='round';c.translate(8,3.3);c.rotate(-.021);
+ const letters=[
+  'M9 10Q6 24 9 40M30 9Q22 21 9 26M15 24Q21.45 27 28.26 39',
+  'M38.6 39C43.6 35 43 20 49 19C55 17 53 34 58 38',
+  'M63 18C64 26 66 38 72.7 37Q81.8 36 80.84 18C80.84 35 80.84 53 68 48',
+  'M108 8C103 14 91.17 6 91.17 29C91.17 45 109.62 43 108.66 30C107.7 18 95.7 19 91.17 28',
+  'M118.54 19L118.54 39M134 18Q128 27 119.3 28M124 27Q129 29 135 39',
+  'M178 39Q179 26 181 19Q182 15 190 32Q200 13 201 19Q203 29 204 38'
+ ];
+ const seams=[[2.85, 3.2], [2.85, 3.2], [2.89, 3.63, 2.89, 3.63, 2.89, 3.63, 2.89, 3.63, 2.89, 17.16, 2.85, 3.15, 2.85, 3.15, 2.85, 3.15, 2.85, 3.15, 2.85, 3.15, 2.85, 3.15, 2.85, 90.0], [2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 3.15, 2.84, 100.0], [2.85, 3.2], [2.85, 3.2]];
+ for(const [y,ink,width] of [[0,'#16273d',10.4],[3.6,'#16273d',12],[2.45,'#ad583d',9.7],[.5,'#ffb965',9],[0,'#fff1c9',8]]){
   c.save();c.translate(0,y);
-  for(let s of shapes)draw(c,s,null,col,w);c.restore()
+  for(const d of letters)draw(c,d,null,ink,width);
+  c.restore()
  }
- for(let s of shapes)seam(c,s,'#fffef1',1.8,[3,3]);
- draw(c,'M154 40C166 58 190 44 208 48Q226 51 228 33C229 19 215 27 219 34Q222 38 232 33',null,'#f8be5b',2.4);
- c.save();c.translate(156,28);c.rotate(.15);
- const ball='M-14 -4Q-16 -23 -6 -13Q0 -15 5 -14Q18 -23 14 -5C25 21 -20 23 -14 -4Z';
- draw(c,ball,grad(c,-14,16,'#ffe584','#ff9d49','#de5942'),'#783648',1.8);
- c.save();c.clip(new Path2D(ball));weave(c,-18,-20,36,39,.48);c.restore();
- for(const d of ['M-11 -7Q-5 -3 13 2','M-12 -3 Q-7 4 9 8','M-12 1Q-7 8 4 11','M-5 -10 Q-1 -5 13 -2','M-5 5Q2 -4 9 -10','M0 7Q5 0 11 -7'])draw(c,d,null,'#ffe297',1.9);
+ letters.forEach((d,i)=>seam(c,d,'#fffef1',1.65,seams[i]));
+ const end='M155 40C167 57 190 44 209 48C219 50 228 45 228 33C228 21 215 25 219 33Q221 38 232 33',thread=c.createLinearGradient(159.5,0,168.3,0);
+ thread.addColorStop(0,'#783648');thread.addColorStop(.5,'#dd774a');thread.addColorStop(1,'#ffcb64');
+ draw(c,end,null,'#783648',2.4);draw(c,end,null,thread,1.2);
+ c.save();c.translate(156.5,28);c.rotate(7.7*Math.PI/180);
+ const ball='M-14.2 -4.8C-15.3 -17.8 -13.2 -19.3 -5.9 -13.5Q0 -15.1 5.9 -13.5C13.2 -19.3 15.3 -17.8 14.2 -4.8C20 8.8 11.3 15.9 0 15.9C-11.3 15.9 -20 8.8 -14.2 -4.8Z',wool=c.createLinearGradient(0,-16,0,15.9);
+ wool.addColorStop(0,'#ffde78');wool.addColorStop(.49,'#ff9947');wool.addColorStop(1,'#de5942');
+ draw(c,ball,wool,'#783648',1.8);
+ c.scale(.91,.91);c.clip(new Path2D(ball));c.scale(1/.91,1/.91);
+ for(const d of ["M-8.4 -8.7Q.25 -1.75 12.2 -1.08", "M-11.16 -5.21Q-1.7 2.65 11.85 3.4", "M-12.35 -.45Q-3.7 6.4 9.25 7.65", "M-10.45 6.08Q-4.65 10.35 3 11.8", "M-.7 -8.65Q1.2 -10.1 3.1 -10.95", "M4.7 -6.76Q7.4 -9 10.2 -10.06", "M9.85 -5.5L11.25 -5.94"])draw(c,d,null,'#ffe89d',1.95);
  c.restore();
- glint(c,221,11,8,'#ffcb64');glint(c,41,7,5,'#fff8cd');c.restore()
+ for(const [x,y,r,col] of [[222,11,8,'#ed9738'],[41,7,5,'#ffc162']]){
+  c.save();c.translate(x,y);c.scale(r,r);draw(c,'M0 -1 Q.1 -.13 .8 0 Q.1 .13 0 1 Q-.1 .13 -.8 0 Q-.1 -.13 0 -1Z',col);c.restore()
+ }
+ c.restore()
 }
 function control(c,home){
  c.save();c.translate(27,26);c.rotate(home?.072:-.08);

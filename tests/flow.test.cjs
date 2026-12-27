@@ -23,7 +23,7 @@ function run(initial,override){
  vm.runInContext(body+`
  render=mat=()=>{};
  globalThis.app={get dirty(){return dirty},get g(){return game},get html(){return paper.innerHTML},get screen(){return mode},
-  get level(){return stageNo(game)},data,playNumber,canPlay,hardStart,leaveHard,save,shelf,extra,city,
+  get level(){return stageNo(game)},data,playNumber,canPlay,hardStart,leaveHard,save,shelf,extra,city,menu,result,goalList,back,
   end(state='win'){game.turn=Math.max(1,game.turn);game.end=state;evt('end',state);result()}
  };
  resetScene();
@@ -170,4 +170,49 @@ test('Save alert keeps keyboard input out of the game and always honours export'
  pocket.download=d=>{value=JSON.stringify(d)};
  quota=false;elements.saveExport.onclick();
  assert.equal(writes,1);assert.ok(value);assert.equal(app.dirty,true)
+});
+
+test('Pause keeps all live goals, separates restart and offers no destructive shortcut',()=>{
+ const {app:a,press}=run();
+ a.menu();assert.match(a.html,/Начать уровень заново/);assert.doesNotMatch(a.html,/resetProgress/);
+ assert.match(a.html,/Мой прогресс/);assert.match(a.html,/pauseLogo/);
+ press('close');
+ for(let n=1;n<52;n++){a.playNumber(n);a.end()}
+ a.playNumber(52);a.menu();
+ for(let name of ['Ряды','Звёзды','Фонари'])assert.ok(a.html.includes(name),name);
+ assert.match(a.html,/Пауза/);
+ a.g.stars=a.g.level.stars.length;a.g.lit=1;
+ a.g.rows=Array.from({length:5},()=>({k:1,x:70,span:60}));
+ a.end('moves');assert.match(a.html,/тёмный фонарь/);
+ assert.doesNotMatch(a.html,/Поймай звезду/);
+});
+test('Name the immediate destination separately from an upcoming first meeting',()=>{
+ const {app:a}=run();
+ for(let n=1;n<=6;n++){
+  a.playNumber(n);a.end();
+  if(n===1){assert.match(a.html,/Дальше · Персик · 2/);assert.doesNotMatch(a.html,/За золотую лапу/)}
+ }
+ assert.match(a.html,/Снова · Плюша · 7/);assert.match(a.html,/Снежок ждёт на уровне 8/);
+});
+test('A replay compares both blankets, writes only on confirmation and can revert',()=>{
+ const {app:a,press,readSave}=run();
+ a.g.rows=[{k:2,x:33,span:44}];a.end();
+ a.playNumber(1,true);a.g.rows=[{k:4,x:65,span:76}];a.end();
+ press('patterns');assert.match(a.html,/homePattern/);assert.match(a.html,/roundPattern/);
+ press('back');assert.equal(readSave().album[0].rows[0].k,2);
+ press('patterns');press('keep');assert.equal(readSave().album[0].rows[0].k,4);
+ assert.match(a.html,/Вернуть прежний/);
+ press('patterns');press('keep');assert.equal(readSave().album[0].rows[0].k,2);
+ assert.equal(a.g.rows[0].k,4);
+});
+test('Frontier unlocks lead to their actual section and the last scene groups all cards',()=>{
+ const {app:a,press}=run();
+ for(let n=1;n<=360;n++){
+  a.playNumber(n);a.end();
+  const action=({48:'extra661',144:'seasons',246:'extra901'})[n];
+  if(action){assert.ok(a.html.includes('data-do="'+action+'"'));press(action);assert.equal(a.screen,'adventures');a.back()}
+ }
+ assert.match(a.html,/Все сто дома/);press('souvenirs');
+ for(const s of ['post','cloth','grand'])assert.ok(a.html.includes('data-do="'+s+'"'));
+ press('back');assert.match(a.html,/Все сто дома/);
 });

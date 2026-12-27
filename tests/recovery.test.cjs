@@ -113,3 +113,15 @@ test('Legacy backup survives a refused primary write and replacement of a corrup
  assert.ok(t.write(key,profile(14,L,R)));assert.equal(L.sum(t.previous(key)),1);
  assert.ok(t.reset(key,{}));const reset=create(disk,K);reset.read(key);assert.equal(reset.previous(key),null);
 });
+
+test('Reading the second tab preview never waives the stale tab write guard',()=>{
+ const disk=store(),one=create(disk,K),two=create(disk,K);
+ one.read(key);assert.ok(one.write(key,profile(4,L,R)));
+ two.read(key);assert.ok(one.write(key,profile(8,L,R)));
+ const onDevice=disk.getItem(key);
+ assert.equal(two.write(key,profile(5,L,R)),false);
+ const other=two.conflict(key);assert.equal(L.sum(other),8);
+ assert.equal(two.available,false);assert.equal(two.write(key,profile(5,L,R)),false);
+ assert.equal(disk.getItem(key),onDevice);assert.equal(one.conflict(key),null);
+ disk.setItem(key,'{');assert.equal(two.conflict(key),null)
+});

@@ -1,21 +1,13 @@
-/* A single stitched tag occupies the wordmark's place during a lesson.
-   The entire basket and the dock remain playable. */
+/* One skippable instruction, in the same position as the level number. */
 #stage header{position:relative}
-#skipGuide{
+#skipGuide,#roundTitle{
  position:absolute;left:50%;top:50%;translate:-50% -50%;
- display:grid;justify-items:center;align-content:center;gap:.1em;
- width:min(12.6em,53%);height:3.08em;min-height:40px;
- color:#ffefce;line-height:1.06;
- border:1.5px solid #ffe6a8;border-radius:1em 1.2em 1em 1.14em;
- background:linear-gradient(170deg,#225761,#0f3448);
- outline:1px dashed #ffd18396;outline-offset:-5px;
- box-shadow:0 2px 0 #70443e,0 4px 8px #101c2844;
- text-shadow:0 1px 1px #061c27
+ max-width:53%;font-size:max(13px,.97em);color:#ffefce;
+ line-height:1.1;text-align:center;text-shadow:0 1px 3px #061c27
 }
-#skipGuide span{font-size:.99em;letter-spacing:-.01em}
-#skipGuide small{color:#ffcf78;font-size:max(11px,.78em);letter-spacing:.015em}
+#skipGuide{min-height:44px;width:53%;text-decoration:underline;text-underline-offset:.2em;text-decoration-color:#ffe0a390}
 #skipGuide:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.hasUndo #skipGuide{left:56%;width:min(11.1em,46%)}
+.hasUndo #skipGuide,.hasUndo #roundTitle{left:56%;max-width:44%}
 .guideTarget:after{
  content:'';position:absolute;inset:7% -3%;
  border-radius:44% 46% 43% 47%;
@@ -29,11 +21,34 @@
  @keyframes guideBeat{from{opacity:.71;scale:.98}to{opacity:1;scale:1.035}}
 }
 @media(max-height:550px){
- #stage header:has(#skipGuide:not([hidden])){min-width:min(94vw,300px)}
- #skipGuide,.hasUndo #skipGuide{
-  font-size:12px;height:clamp(26px,7dvh,36px);min-height:0;outline-offset:-3px;gap:0
- }
+ #stage header{min-width:min(94vw,300px)}
+ #skipGuide,#roundTitle,.hasUndo #skipGuide{font-size:12px;height:clamp(26px,7dvh,36px);min-height:0;display:grid;place-items:center}
 }
-@media(max-height:410px){
- #skipGuide span{display:none}
-}
+
+/* Replace only the two navigation slots when targeting is enabled. */
+#base .aimControl{display:none}
+#stage.targetMode #base{width:max(min(100%,416px),min(96vw,334px));grid-template-columns:66px 44px minmax(0,1fr) 44px 44px;gap:3px}
+#stage.targetMode #base #home,#stage.targetMode #help span{display:none}
+#stage.targetMode #base .aimControl{display:flex;position:relative;align-items:center;justify-content:center;border-radius:17px;font-size:14px;min-height:44px}
+#stage.targetMode #base #aimLeft,#stage.targetMode #base #aimRight{font-size:31px;line-height:1;background:#0e3646ea;box-shadow:inset 0 0 0 1px #6ca7ad}
+#stage.targetMode #base #aimExit{font-size:13px;text-decoration:underline;text-underline-offset:3px}
+#stage.targetMode #base #aimFire{white-space:normal;padding:3px;color:#382e35;background:linear-gradient(#ffe19b,#ffba51);box-shadow:0 2px #99523d;text-shadow:none;outline:1px dashed #8c4934a3;outline-offset:-5px;height:45px}
+#stage.targetMode #base #aimFire:focus-visible{outline-offset:1px;outline:2px solid #fff}
+#stage.targetMode #base #aimFire:disabled{background:#183949;color:#cadcde;outline-color:#a3ccc899;box-shadow:none}
+#stage.targetMode #base .aimControl:disabled{cursor:default}
+#paper .bonusHelp p{text-align:left;margin:10px auto;line-height:1.35}
+#paper .bonusHelp .action{font-size:16px}
+
+#stage.targetMode #lead{font-size:1.06em}
+#stage.targetMode #sub{font-size:.91em}
+
+/* On a sideways phone the controls share the narrow left rail. */
+#stage.widePlay.targetMode{grid-template-rows:minmax(68px,1fr) auto minmax(90px,1fr)}
+#stage.widePlay.targetMode #base{width:100%;height:90px;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:44px 44px;gap:2px}
+#stage.widePlay.targetMode #base button{height:44px;padding-inline:1px;line-height:1.07}
+#stage.widePlay.targetMode #aimLeft{grid-area:1/1}
+#stage.widePlay.targetMode #aimFire{grid-area:1/2}
+#stage.widePlay.targetMode #aimRight{grid-area:1/3}
+#stage.widePlay.targetMode #aimExit{grid-area:2/1/3/3}
+#stage.widePlay.targetMode #help{grid-area:2/3}
+#stage.widePlay.targetMode #help .pic{display:block}

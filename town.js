@@ -219,7 +219,7 @@ function fallback(c,margin,width,top,height){
   box(c,x-9,y-35,18,28,7,'#875946')
  }
 }
-function plaque(c,d,crowd,n){
+function plaque(c,d,crowd,n,first=false){
  const {name,open,current}=d;
  const done=d.done,size=d.limit;
  const full=done===size;
@@ -240,7 +240,9 @@ function plaque(c,d,crowd,n){
  }else{
   const x=(w-badge)/2-4;
   box(c,x-badge/2,-10,badge,17,7,full?'#317269':current?'#833d29':'#67453e');
-  if(full){
+  if(first&&!done){
+   Art.heart(c,x,-1.4,6.4,rose,cream,1.2)
+  }else if(full){
    c.save();c.translate(x,-1.5);c.lineCap=c.lineJoin='round';
    Art.draw(c,'M-5 0 L-1 4 L6 -4',null,'#edffdd',2.35);c.restore()
   }else sticker(c,done+'/'+size,x,-.7,11.6,'#fff5d8','',0,'center',.025);
@@ -329,12 +331,96 @@ function keepsakes(c,n,d,t,album){
   c.save();c.translate(x,-21);Art.draw(c,'M0 3C-8 -2 -2 -6 0 -3C3 -6 7 -2 0 3','#c34a5b');c.restore()
  }
 }
-function streetLife(c,n,d,t,album){
+// One-off map moments are camera independent. The bakery uses the same
+// resident pose as hit testing and the actual rows saved in the album.
+function sunset(c,x,y,spread,depth,strength){
+ c.save();c.translate(x,y);c.scale(spread,depth);
+ const g=c.createRadialGradient(0,0,0,0,0,1);
+ g.addColorStop(0,'#17274300');g.addColorStop(.48,'#17274312');g.addColorStop(1,'#17274360');
+ c.globalAlpha*=strength;c.fillStyle=g;c.fillRect(-12,-12,24,24);c.restore()
+}
+function welcomeHome(c,q,rows,t,reduced){
+ const home=nodes[0],strength=reduced?1:ease(t/.35)*ease((2.4-t)/.45);
+ if(!strength)return;
+ const x=q.x,y=q.ground;
+ c.save();c.globalAlpha*=strength;
+ if(!reduced)sunset(c,174,home.y,260,162,1);
+ lum(c,home.x,home.y-22,108,.36);lum(c,x,y,81,.45);
+ for(const [dx,dy] of [[-34,-27],[1,-49],[33,-37],[1,-21]]){
+  lum(c,home.x+dx,home.y+dy,28,.83);lum(c,home.x+dx,home.y+dy,11,.92)
+ }
+ const spread=reduced?1:.34+.66*ease(t/.47);
+ c.save();c.translate(x,y);c.rotate(-.11);c.scale(spread,1);
+ circ(c,2,6,43,'#4c304357',null,0,11);
+ Art.blanket(c,-39,-9,78,23,rows);c.restore();
+ const sx=home.door[0],sy=home.door[1],X=x-32,Y=y+10;
+ const path=new Path2D();
+ path.moveTo(sx,sy);path.bezierCurveTo(sx,home.y+42,127,home.y+48,159,home.y+48);
+ path.bezierCurveTo(198,home.y+48,196,home.y+23,182,home.y+24);
+ path.bezierCurveTo(165,home.y+26,178,home.y+57,208,home.y+47);
+ path.quadraticCurveTo(X+3,Y+21,X,Y);
+ for(const [col,w] of [['#982937',4.7],['#e64140',3.8],['#ff8170',1.9],['#ffecd2',1]]){
+  if(w===1)c.setLineDash([.5,2]);
+  c.strokeStyle=col;c.lineWidth=w;c.stroke(path)
+ }
+ c.setLineDash([]);Art.yarn(c,X,Y-5,12.8,-.26);
+ q.r+=9*strength;q.y-=10*strength;
+ if(strength>.26){q.pose.face='smile';q.pose.sleep=false;q.pose.tilt=-.1}
+ const heart=reduced?1:ease((t-.32)/.3);
+ if(heart){
+  Art.heart(c,x+30,q.y-31-3*heart,7*heart,'#ff7463','#ffefb8',1.55);
+  glint(c,x+42,q.y-8,3.6,'#fff7b3');glint(c,home.x+5,home.y-60,4.9,'#fff7b3')
+ }
+ c.restore()
+}
+function crossing(c,t,reduced){
+ const from=nodes[9],to=nodes[10],y=adj(0);
+ const a=reduced?1:ease(t/.46)*ease((2.95-t)/.63);
+ if(!a)return;
+ c.save();c.globalAlpha*=a;
+ if(!reduced){
+  sunset(c,175,y,250,216,1);
+  const x0=from.x+3,y0=from.y-88,x1=to.x+4,y1=to.y-44;
+  const aim=ease(t/1.36),length=Math.hypot(x1-x0,y1-y0);
+  c.save();c.translate(x0,y0);c.rotate(Math.atan2(y1-y0,x1-x0)+.83*(1-aim));
+  const g=c.createLinearGradient(0,0,length+68,0);
+  g.addColorStop(0,'#fffbc6af');g.addColorStop(.46,'#fff6ac51');g.addColorStop(1,'#fffaad00');
+  for(const width of [62,39,15]){
+   c.beginPath();c.moveTo(2,-2);c.lineTo(length+66,-width);c.lineTo(length+66,width);c.lineTo(2,2);
+   c.fillStyle=g;c.fill()
+  }
+  c.restore();
+  lum(c,x0,y0,45,.91);lum(c,x0,y0,15,.98);glint(c,x0+11,y0-6,4,cream);
+  lum(c,x1,y1,68,.66*aim);lum(c,x1,y1,22,.8*aim);
+  if(aim>.96)glint(c,x1-9,y1-10,5,cream)
+ }
+ // Centre each pair on the spline under the painted bridge.
+ for(let k=0;k<3;k++){
+  const y0=y+27-k*30,u=(from.join[1]-y0)/(from.join[1]-to.join[1]);
+  const cx=curve(from.join,from.toNext,to.join,u)[0];
+  const power=reduced?1:ease((t-.22-k*.28)/.28);
+  if(!power)continue;
+  for(const sign of [-1,1]){
+   const x=cx+15*sign,py=y0-13;
+   c.save();c.globalAlpha*=power;
+   lum(c,x,py,28,.82);lum(c,x,py,12,.81);
+   box(c,x-1.5,py+3,3,10,1,'#653839');
+   box(c,x-4,py-5,8,11,3,'#ffe965','#883c33',1);
+   box(c,x-4,py+3,8,2.5,1,'#ba4734','#6a3126',.7);
+   box(c,x-5,py-6,10,2.5,1,'#ba4734','#763c2d',.6);
+   circ(c,x,py,2,'#fffed5',null,0,3);
+   circ(c,x+sign*4,y0+3,7,'#fffabd96',null,0,.8);c.restore()
+  }
+ }
+ c.restore()
+}
+
+function streetLife(c,n,d,t,album,bridge=false){
  c.save();c.translate(n.x,n.y);
  const phase=t*.87+n.id*2.6;
  if(d.open){
   lum(c,0,-28,19,.19+.055*sin(phase));
-  if(n.landmark===2)lighthouse(c,t);
+  if(n.landmark===2&&(!bridge||t>=2.95))lighthouse(c,t);
   if(n.id===3){
    for(let k=0;k<4;k++){
     const u=(t*.219+k*.25)%1,x=13*cos(t*1.1+k)+12*u,y=-79-44*u;
@@ -608,10 +694,13 @@ function mount(el,opt){
  const clouds=fog(opt,margin);
  const visible=max(1,H-above-below),middle=above+visible/2;
  const active=nodes.find(n=>opt.districts[n.id].current);
+ const arrival=opt.arrival===1&&opt.album[0]&&active?.id===0;
+ const bridge=opt.arrival===48&&active?.id===10;
  // The house extends 131 units above its door and the sign 36 below.
  // On a short landscape screen favour the door and the tappable sign.
  const anchor=n=>n.y-min(47,max(0,visible/2-39));
- const target=n=>bound((clouds.hidden[n.page]?locks[n.loc].y-13:anchor(n))-middle);
+ const target=n=>bound((clouds.hidden[n.page]?locks[n.loc].y-13:
+  bridge&&n===active?min(adj(0)-25,anchor(n)+max(0,visible/2-95)):anchor(n))-middle);
  function homeView(page){
   if(active?.page===page)return target(active);
   if(clouds.hidden[page])return target(nodes[firstDoor[page]]);
@@ -630,6 +719,7 @@ function mount(el,opt){
  let t=0,last=0,frame=0,ended=false,dirty=true,announced=null;
  const land=scenery(width,H,margin,density,()=>{if(!ended){dirty=true;request()}});
  const crowd=Residents.create(opt,nodes);
+ const welcome=q=>{if(q.id===0&&abs(q.x-nodes[0].yard[0])<78)welcomeHome(ctx,q,opt.album[0].rows,t,reduced)};
  const skyLife=air(width,margin,H,reduced);
  let opacity=opt.observing?0:1,showSigns=opacity;
  display=on=>{
@@ -685,7 +775,7 @@ function mount(el,opt){
   tide(ctx,top,H,width,margin,t);
   for(const n of nodes){
    if(n.y<top-40||n.y>top+H+(n.landmark===2?192:158))continue;
-   streetLife(ctx,n,opt.districts[n.id],t,opt.album)
+   streetLife(ctx,n,opt.districts[n.id],t,opt.album,bridge&&!reduced)
   }
   if(opt.album[99]){
    // A short comet over the water, behind the residents and map labels.
@@ -699,13 +789,14 @@ function mount(el,opt){
    }
   }
   skyLife.flit(ctx,t,top,cursor);
-  crowd.paint(ctx,t,top,cursor,H);
+  crowd.paint(ctx,t,top,cursor,H,arrival&&t<2.4?welcome:null);
   clouds.paint(ctx,t,top,H,opacity);
+  if(bridge&&t<2.95)crossing(ctx,t,reduced);
   if(opacity>0){
    for(const n of nodes){
     if(clouds.hidden[n.page]||n.y<top-30||n.y>top+H)continue;
     ctx.save();ctx.globalAlpha=opacity*clouds.progress[n.page];
-    ctx.translate(n.x,n.y+15);plaque(ctx,opt.districts[n.id],crowd,n);ctx.restore()
+    ctx.translate(n.x,n.y+15);plaque(ctx,opt.districts[n.id],crowd,n,opt.firstSteps);ctx.restore()
    }
   }
   glints();

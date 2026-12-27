@@ -25,7 +25,7 @@ function canvas(g,reduced){
  const ctx=vm.createContext({game:g,c,reduced,...Kittens,railView:{...g.sheet},drag:null,
   clock:0,fastUntil:0,cacheTime:0,preview:null,litPreview:0,aimTime:0,blinkTo:0,
   Life:{update:noop,pose:()=>({}),draw:noop},Guide:stub,Fabric:stub,Lights:stub,
-  hud:noop,circ:noop,cat:noop,heart:noop,box:noop,fx:[],pop:[]});
+  hud:noop,response:null,missAt:-10,swapAt:-10,drawTrail:noop,circ:noop,cat:noop,heart:noop,box:noop,fx:[],pop:[]});
  const src=read('game.js');
  vm.runInContext(src.slice(src.indexOf('function aimRail('),src.indexOf('function fast(')),ctx);
  return dt=>{

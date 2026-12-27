@@ -30,7 +30,7 @@ function worker(failed){
 test('A single absent sound leaves the full game playable offline and retries only that sound',async()=>{
  const failed=new Set([bell]),w=worker(failed);
  await w.run('install');assert.equal(w.files.has(bell),false);
- for(const url of [root,root+'game.js?v=18',root+'engine.js?v=18']){
+ for(const url of [root,root+'game.js?v=19',root+'engine.js?v=19']){
   const result=await w.run('fetch',{request:new Request(url)});assert.equal(await result.text(),'cached')
  }
  const first=await w.status();assert.equal(first.ready,true);assert.equal(first.missing,1);
@@ -39,6 +39,6 @@ test('A single absent sound leaves the full game playable offline and retries on
  assert.equal(w.files.size,119);
 });
 test('Shell install rejects a missing essential game script and never claims readiness',async()=>{
- const w=worker(new Set([root+'game.js?v=18']));
+ const w=worker(new Set([root+'game.js?v=19']));
  await assert.rejects(w.run('install'));assert.equal((await w.status()).ready,false);
 });

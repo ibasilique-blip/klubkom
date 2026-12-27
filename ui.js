@@ -1,6 +1,8 @@
 /* Each symbol uses the same rounded, double-stitched line as the basket. */
 const Stitch=(()=>{
  const marks={
+  search:'<circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/>',
+  book:'<path d="M12 6Q8 3 2.5 5v14q5-2 9.5 1 4.5-3 9.5-1V5Q16 3 12 6v14"/>',
   leaf:'<path d="M6 18C-3 7 12 6 20 3c0 10-1 18-12 16M3 21 15 10m-5 4h5"/>',
   look:'<path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="4"/><circle cx="12.8" cy="11" r=".8" fill="currentColor"/>',
   show:'<path d="M2 10q10 12 20 0M6 14l-2 3m8-1v4m6-6 2 3"/>',

@@ -148,7 +148,7 @@ const scenes=`
 
 const sections=[
  {name:'Истории котят',hint:'Три главы с каждым котёнком',first:361,size:3,groups:100,gate:1,art:'paw'},
- {name:'Мастерская',hint:'Двенадцать вышивок',first:661,size:10,groups:12,gate:48,art:'scarf'},
+ {name:'Вышивки',hint:'Двенадцать вышивок',first:661,size:10,groups:12,gate:48,art:'scarf'},
  {name:'Времена года',hint:'Любое время года на выбор',first:781,size:10,groups:12,gate:144,art:'leaf'},
  {name:'Тайны города',hint:'Десять загадок у моря',first:901,size:10,groups:10,gate:246,art:'look'}
 ];
@@ -185,9 +185,8 @@ const ready=(data,g)=>g.k===0?!!data.album?.[g.id]:Loom.sum(data)>=g.s.gate;
 const name=(g,data)=>hidden(g,data)?'Встреча на '+Loom.meet[g.id]+'-м':g.k===0?Kittens.levels[g.id].name:g.story[0];
 function title(n,data){
  if(!valid(n))return '';
- const g=lookup[n],label=hidden(g,data)?'Сюрприз':g.k===0?name(g):g.season||['','Узор','','Тайна'][g.k];
- const part=g.season?g.j%3+1:g.j+1;
- return label+(g.k?' '+part:'')+' · '+(n-g.a+1)+'/'+g.s.size
+ const g=lookup[n],label=hidden(g,data)?'Сюрприз':name(g);
+ return label+' · '+(n-g.a+1)+'/'+g.s.size
 }
 // Imported attempts can precede this series' unlock. Only the exact saved
 // board is playable, and completing it never counts as an earlier part.
@@ -238,7 +237,26 @@ function badge(data,n){
  const g=lookup[n];
  return '<div class="adv-badge">'+applique(g)+'<span>Нашивка «'+g.story[0]+'»</span></div>'
 }
-function sectionPage(data,testing){
+function started(data,n){
+ if(!paused(data,n))return false;
+ const attempt=data.journeys[Loom.pair(n)[0]].side;
+ return attempt.turn>0||attempt.queueSwap>=0
+}
+function verb(data,n){
+ if(!valid(n))return '';
+ const g=lookup[n];
+ return started(data,n)?'Продолжить':Loom.has(data,n)?'Сыграть снова':n>g.a?'Дальше':'Начать'
+}
+function seasonsPage(data,testing=false){
+ if(!testing&&Loom.sum(data)<sections[2].gate)return sectionPage(data,testing);
+ const choices=seasons.map((season,j)=>{
+  const list=sections[2].list.slice(j*3,j*3+3);
+  const first=list.find(g=>visiting(data,g))||list.find(g=>progress(data,g)&&!earned(data,g))||list.find(g=>!earned(data,g))||list[0];
+  return '<button class="adv-season" data-do="extra'+first.a+'">'+applique(first)+'<span><b>'+season+'</b><small>'+first.story[0]+'</small></span>'+Stitch('arrow')+'</button>'
+ }).join('');
+ return {title:'Времена года',sub:'Выбери сезон',html:'<div class="adv-seasons">'+choices+'</div>'}
+}
+function sectionPage(data,testing,unread=[]){
  let patches=0,total=0;
  const rows=sections.map((s,k)=>{
   const done=s.list.map(g=>progress(data,g));
@@ -246,13 +264,22 @@ function sectionPage(data,testing){
   total+=count;patches+=done.filter(n=>n===s.size).length;
   const allowed=s.list.filter((g,j)=>testing||done[j]||ready(data,g)||visiting(data,g));
   const live=allowed.filter(g=>testing||ready(data,g));
-  const active=live.find(g=>done[g.j]>0&&done[g.j]<s.size)||
+  const active=live.find(g=>visiting(data,g))||live.find(g=>done[g.j]>0&&done[g.j]<s.size)||
    live.find(g=>done[g.j]<s.size)||live[0]||allowed[0];
   const label=active?s.hint:k?'После '+s.gate+' побед в сюжете':'Встреть первого котёнка';
-  return '<button class="adv-group" data-do="extra'+(active?.a??s.first)+'"'+(!active?' disabled':'')+'>'+
-   '<span class="adv-symbol">'+Stitch(s.art)+'</span><span><b>'+s.name+'</b><small>'+label+'</small></span>'+
+  const newSeason=k===2&&!!live.length&&!count&&!live.some(g=>visiting(data,g));
+  const cmd=newSeason?'seasons':'extra'+(active?.a??s.first);
+  return '<button class="adv-group" data-do="'+cmd+'"'+(!active?' disabled':'')+'>'+
+   '<span class="adv-symbol">'+Stitch(s.art)+'</span><span><b>'+s.name+'</b><small>'+(unread.includes(s.first)?'Новое · ':'')+label+'</small></span>'+
    '<span class="adv-score">'+count+' / '+amount+'</span></button>'
  }).join('');
+ if(total===640&&patches===series.length){
+  const favorite=data.album?.[data.favorite]?data.favorite:hero(658,data);
+  const links=sections.map(s=>'<button class="adv-group" data-do="extra'+s.first+'"><span class="adv-symbol">'+Stitch(s.art)+'</span><b>'+s.name+'</b></button>').join('');
+  return {title:'Все нашивки твои!',sub:'640 приключений · Нашивки 134 из 134',finished:true,
+   html:'<canvas id="lastPatch" aria-hidden="true"></canvas><div class="adv-medals">'+links+'</div>'+
+   '<button class="action" data-do="extra'+(361+3*favorite)+'">Повторить историю</button>'}
+ }
  return {title:'Приключения',sub:total+' из 640 · Нашивки '+patches+' из '+series.length,
   html:'<div class="adv-menu">'+rows+'</div><p class="weft">Закончи любую историю или серию, чтобы получить вышитую нашивку.</p>'}
 }
@@ -267,14 +294,20 @@ function choose(data,current,available,testing){
    '<span>'+visible(g)+'</span><small>'+(full?'Готово':done+' / '+s.size)+'</small></button>'
  };
  if(!k){
-  head='Выбрать котёнка';
-  for(let j=0;j<available.length;j+=10){
-   const batch=available.slice(j,j+10);
-   const rows=batch.map(btn).join('');
-   choices+=available.length<=10?rows:'<details'+(batch.includes(current)?' open':'')+'><summary>'+visible(batch[0])+(batch.length>1?' — '+visible(batch.at(-1)):'')+'</summary>'+rows+'</details>'
-  }
+  const favorite=available.find(g=>g.id===data.favorite&&data.album?.[g.id]);
+  const list=favorite?[favorite,...available.filter(g=>g!==favorite)]:available;
+  const search=list.length>6?'<label class="pickSearch"><input id="advSearch" type="search" aria-label="Найти котёнка по имени" placeholder="Найти по имени" autocomplete="off" autocorrect="off" spellcheck="false"></label>':'';
+  const entries=list.map(g=>{
+   const known=testing||!hidden(g,data),done=progress(data,g);
+   const face=known?'<canvas aria-hidden="true"></canvas>':'<i class="sewnLock" aria-hidden="true"></i>';
+   return '<button data-do="extra'+g.a+'" data-resident="'+g.id+'"'+(g===current?' aria-current="true"':'')+'>'+face+
+    '<span>'+visible(g)+(g===favorite?'<small class="adv-favorite">Любимец</small>':'')+'</span>'+
+    (known&&done===s.size?applique(g):'<small>'+done+' / '+s.size+'</small>')+'</button>'
+  }).join('');
+  return '<details id="advIndex" class="adv-index"><summary>Выбрать котёнка</summary>'+search+entries+
+   '<p id="advEmpty" role="status" hidden>Такого имени среди открытых историй нет.</p></details>'
  }else{
-  head=['','Все вышивки','Выбрать сезон','Все тайны'][k];
+  head=['','Все вышивки','Все истории по сезонам','Все тайны'][k];
   available.forEach(g=>{
    if(g.season&&g.j%3===0)choices+='<h3>'+g.season+'</h3>';
    choices+=btn(g)
@@ -282,8 +315,8 @@ function choose(data,current,available,testing){
  }
  return '<details class="adv-index"><summary>'+head+'</summary>'+choices+'</details>'
 }
-function page(data,n=0,testing=false){
- if(!valid(n))return sectionPage(data,testing);
+function page(data,n=0,testing=false,unread=[]){
+ if(!valid(n))return sectionPage(data,testing,unread);
  const g=lookup[n],{s,k,a,b,j}=g;
  if(!testing&&!ready(data,g)&&!progress(data,g)&&!visiting(data,g))return sectionPage(data,testing);
  const mystery=!testing&&hidden(g,data);
@@ -301,16 +334,31 @@ function page(data,n=0,testing=false){
  }
  const index=g.season?g.season+' · '+(j%3+1)+' из 3':k?s.name+' · '+(j+1)+' из '+s.groups:s.name+' · '+name(g,testing?null:data);
  const info=!k?'Три части откроют личную нашивку.':k===1?'Сшей все десять деталей узора.':k===2?'Собери десять воспоминаний о прогулке.':'Собери десять подсказок и раскрой тайну.';
+ const entry=first===a&&!done&&!mystery&&!testing&&(!visiting(data,g)||paused(data,first));
+ const guide=entry?preview(data,first):'';
  const html='<div class="adv-book">'+
-  '<div class="selectCh">'+arrow(prev,true)+'<span>'+(done===total&&!mystery?'Нашивка готова':'Пройдено '+done+' из '+total)+'</span>'+arrow(following,false)+'</div>'+
-  (mystery?'<p class="weft">Уровни можно повторить. Кто их герой, узнаешь после встречи в городе.</p>':done===total?badge(data,n):!done?'<p class="weft">'+info+'</p>':!first?
+  '<div class="selectCh">'+arrow(prev,true)+'<span>'+(done===total&&!mystery?'Нашивка готова':entry?(g.season||(k?s.name:name(g))):'Пройдено '+done+' из '+total)+'</span>'+arrow(following,false)+'</div>'+
+  (entry?guide:mystery?'<p class="weft">Уровни можно повторить. Кто их герой, узнаешь после встречи в городе.</p>':done===total?badge(data,n):!done?'<p class="weft">'+info+'</p>':!first?
    '<p class="weft">Пройденные части можно повторить. Остальные откроются после '+(k?s.gate+' побед в сюжете':'встречи с котёнком')+'.</p>':'')+
-  '<section class="stops"><div'+(!k?' class="adv-three"':'')+'>'+tiles+'</div></section>'+
-  (first?'<button class="action" data-do="hop'+first+'">'+(done||paused(data,first)?'Продолжить':'Начать')+' · Часть '+(first-a+1)+'</button>':'')+
+  (entry?'':'<section class="stops"><div'+(!k?' class="adv-three"':'')+'>'+tiles+'</div></section>')+
+  (first?'<button class="action" data-do="hop'+first+'">'+verb(data,first)+(entry?'':' · Часть '+(first-a+1))+'</button>':'')+
+  (k===2&&(testing||Loom.sum(data)>=s.gate)?'<button class="flat" data-do="seasons">Сменить сезон</button>':'')+
   (lines?'<ol class="adv-text">'+lines+'</ol>':'')+
   (available.length>1?choose(data,g,available,testing):'')+'</div>';
- return {title:mystery?'Кто здесь живёт?':g.story[0],sub:index,html}
+ return {title:mystery?'Кто здесь живёт?':g.story[0],sub:entry?'Часть 1 из '+total:index,html,
+  portrait:entry?hero(first,data):null}
 }
-return {hero,open,title,after,next,page,badge}
+function preview(data,n){
+ const [book,stage]=Loom.pair(n),saved=paused(data,n)&&data.journeys[book].side;
+ const l=Kittens.levelFor(stage,false,book,saved?saved.route??11:17);
+ const moves=started(data,n)?Math.max(0,l.moves+(saved.gift||0)-saved.turn):l.moves;
+ const face='<canvas id="advFace" width="96" height="96" aria-hidden="true"></canvas>';
+ if(n===361&&!started(data,n)&&l.rows===4&&l.stars.length===1&&moves===16&&!l.beacon)return face+'<p class="weft">4 ряда и звезда за 16 ходов</p>';
+ const targets=['Ряды '+l.rows];
+ if(l.stars.length)targets.push((l.rule==='post'?'Письма ':'Звёзды ')+l.stars.length);
+ if(l.beacon)targets.push((l.rule==='tune'?'Звонки ':'Фонари ')+l.lamps.length);
+ return face+'<p class="weft">'+targets.join(' · ')+'<br>'+(started(data,n)?'Осталось ходов':'Ходы')+' '+moves+'</p>'
+}
+return {hero,open,title,after,next,page,badge,seasonsPage,verb}
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Adventures;

@@ -34,3 +34,28 @@
 #paper[data-mode=albumItem] button[data-do=rarity]{min-height:38px;padding:3px 10px;text-decoration:underline;text-underline-offset:3px}
 #paper[data-mode=albumItem] .sampler{margin-top:0}
 @media(prefers-reduced-motion:reduce){#mapBooks{transition:none}}
+
+#mapBooks{padding:0;gap:0;max-width:94%}
+#mapBooks button{display:inline-flex;justify-content:center;align-items:center;gap:5px;min-height:44px;padding:5px 13px}
+#mapBooks .newTab{position:relative;color:#ffe08f;padding-inline:10px 14px}
+#mapBooks .newTab::before{content:'';position:absolute;left:0;height:56%;border-left:1.4px dashed #e0f0da90}
+#mapDock.firstSteps::before{content:'';flex:0 0 clamp(63px,19vw,84px)}
+@media(max-width:350px){#mapBooks button{font-size:13px;padding-inline:9px}#mapDock.firstSteps::before{flex-basis:48px}}
+@media(max-height:550px){#mapDock.firstSteps::before{display:none}}
+.clothView{position:relative;isolation:isolate}
+.clothView .latestStitch{position:absolute;pointer-events:none;inset:0;width:100%;height:100%;border-radius:18px;opacity:0;animation:newStitches 1.5s ease-out}
+@keyframes newStitches{0%,100%{opacity:0}22%,60%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.clothView .latestStitch{display:none;animation:none}}
+.zoneDone{font-size:20px}
+#chapters summary{min-height:48px;text-align:left;line-height:1.3;color:#1b535d;cursor:pointer;border-top:1.5px dashed #cead85;padding:15px 3px;touch-action:manipulation}
+#paper[data-mode=house] .stops button:disabled,#paper[data-mode=volume] .stops button:disabled{opacity:1;box-shadow:none;background:#ecdcbc;color:#72573e;cursor:default}
+.stops button .sewnLock{position:absolute;top:2px;right:2px;transform:scale(.62);margin:0;background:#977656}
+.stops button .sewnLock::after{border-color:#977656}
+#paper[data-mode=house] .stops button .pic,#paper[data-mode=volume] .stops button .pic{position:absolute;top:-5px;right:-1px;border-radius:50%;width:17px;height:17px;color:#fff4d6;background:#20645a;stroke-width:3;padding:2px}
+.tenants .patch small{font-size:13px;color:#774a3b;margin-top:3px}
+#paper[data-mode=house] .actions{flex-wrap:wrap}
+#paper[data-mode=shelf] .actions{flex-wrap:wrap;gap:3px}
+
+#mapGo small{hyphens:auto;overflow-wrap:anywhere}
+#mapGo strong{font-size:clamp(15px,4.6vw,21px)}
+@media(max-width:360px){#mapGo strong{font-size:14px}#mapGo span{padding-right:1px}}

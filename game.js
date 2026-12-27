@@ -79,8 +79,8 @@ function awardHard(i,day=dateKey()){
  }
  if(inSnow(day)&&!scarf()&&!data.snow[i]){
   data.snow[i]=true;
-  if(scarf()){data.favorite=i;a.push('Голубой шарф твой! Выбери, кто его наденет, в «Тихой минутке».')}
-  else a.push('До голубого шарфа ещё '+(count(data.snow)===1?'2 победы в других домиках':'1 победа в другом домике'))
+  if(scarf()){if(!data.album[data.favorite])data.favorite=i;a.push('Голубой шарф твой! Выбери, кто его наденет, в «Тихой минутке».')}
+  else a.push('До голубого шарфа ещё '+(count(data.snow)===1?'2 разных котёнка':'1 новый котёнок'))
  }
  if(!a.length)a.push('Лапа уже в коллекции. Лучший результат · '+data.medals[i]+' '+wordMoves(data.medals[i]));
  award=a.join('</p><p>');
@@ -156,10 +156,73 @@ function say(s,x,y,col=milk){
  if(pop.length&&pop[pop.length-1].age<.29)pop.pop();
  pop.push({s,x:clamp(x,73,271),y:Math.min(y,374),col,age:0})
 }
+// These reactions describe the last action only. They never enter the save and
+// yield to the next touch, to a newly formed pair and to a full basket.
+let response=null,trail=null,swapAt=-10,missAt=-10,roomForMoon=false;
+function respond(title,sub,duration=1.05){
+ response={title,sub,until:clock+duration};
+}
+function starReply(g){
+ const left=Math.max(0,g.level.rows-g.rows.length);
+ return left?(left===1?'Остался ':'Осталось ')+left+' '+wordRows(left):g.star!==undefined?'Осталось звёзд · '+(g.level.stars.length-g.stars):'Ряды пледа готовы'
+}
+function startTrail(x,y,color,prize=false){
+ if(!reduced)trail={x,y,color,prize,at:clock}
+}
+function drawTrail(g){
+ const cv=el('rewardTrail');
+ if(!trail||clock-trail.at>.55||g.link||g.flying){
+  trail=null;if(cv&&!cv.hidden)cv.hidden=true;
+  return
+ }
+ const a=trail;
+ if(!a.ctx){
+  cv.hidden=false;
+  const target=el(a.prize?'charm':'portrait'),r=field.getBoundingClientRect(),b=cv.getBoundingClientRect();
+  if(!target||!b.width||!b.height){cv.hidden=true;trail=null;return}
+  const end=target.getBoundingClientRect(),scale=400/b.width;
+  a.h=b.height*scale;
+  a.ctx=prep(cv,400,a.h,Math.min(quality,1.8));
+  a.x0=(r.left-b.left+(28+a.x)*r.width/400)*scale;
+  a.y0=(r.top-b.top+(16+a.y)*r.height/452)*scale;
+  a.x1=(end.left-b.left+end.width*.5)*scale;
+  a.y1=(end.top-b.top+end.height*(a.prize?.5:.72))*scale
+ }
+ const p=clamp((clock-a.at)/.55,0,1),ctx=a.ctx;
+ const u=Math.min(1,p*1.43),head=1-(1-u)**2,tail=Math.max(0,(p-.42)/.58)**2;
+ const x=k=>a.x0+(a.x1-a.x0)*k+Math.sin(k*Math.PI*2)*Math.min(14,Math.abs(a.y0-a.y1)/8);
+ const y=k=>a.y0+(a.y1-a.y0)*k;
+ ctx.clearRect(0,0,400,a.h);ctx.save();ctx.globalAlpha=Math.min(1,(1-p)*5);
+ if(!a.prize){
+  ctx.beginPath();ctx.moveTo(x(tail),y(tail));
+  for(let i=1;i<=24;i++){const k=tail+(head-tail)*i/24;ctx.lineTo(x(k),y(k))}
+  ctx.strokeStyle='#6336509c';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle=a.color;ctx.lineWidth=3.5;ctx.stroke()
+ }
+ for(let i=3;i>=0;i--){
+  const k=head-(head-tail)*i*.13;
+  glint(ctx,x(k),y(k),8-i*2,i?a.color:'#ffedbb')
+ }
+ ctx.restore()
+}
+function moonChain(g,done){
+ const cv=el('moonPath'),shown=!!g.level.moon&&roomForMoon;
+ cv.hidden=!shown;stage.classList.toggle('moonLevel',shown);
+ if(!shown)return;
+ const a=prep(cv,332,46,2);
+ box(a,1,1,330,44,21,'#0e3043f2','#5a8089',1.3);
+ for(let i=0;i<8;i++){
+  const x=26+i*40;
+  if(i===done)circ(a,x,23,18,'#865c32',honey,1.5);
+  if(i>=done&&i<7)txt(a,'?',x,23,17,i===done?milk:'#acc6cb');
+  else{a.save();if(i>=done)a.globalAlpha=.76;cat(a,i,x,23,14.3,{small:true});a.restore()}
+ }
+}
 function evt(type,a){
  Guide.event(game,type,a);
  cacheTime=0;
  if(type!=='hit')dirty=true;
+ if(type==='drop'||type==='link'||type==='fly'){response=trail=null;swapAt=missAt=-10}
  if(type==='drop'){
   effect('paw',.225);lastRelease=clock
  }
@@ -214,12 +277,23 @@ function evt(type,a){
   if(kind==='wind')effect('flutter',.17);
   const delay=clock===lightAt?.111:kind==='rain'?.046:.025;
   objectSound(charms[kind],kind==='post'?.405:.38,delay);
-  scatter(a.x,a.y,9,a.rain?4:7)
+  scatter(a.x,a.y,9,a.rain?4:7);
+  if(kind==='star'||kind==='wind'){
+   startTrail(a.x,a.y,honey,true);respond('Звезда твоя!',starReply(game))
+  }
  }
  if(type==='link'){effect('thread',combo||clock<holdNotes?.16:.265);hold=null;if(drag)drag.cancel=true;aimTime=clock}
  if(type==='fly')effect('jump',.31);
  if(type==='row'){
   cheer=clock;
+  if(!a.bonus&&game.star!==undefined&&['star','wind'].includes(starKind(game.level))&&!a.star&&!a.lights){
+   missAt=clock;respond('Ряд готов','Задень звезду нитью в прыжке')
+  }else if(a.bonus){
+   if(game.complete&&game.rows.length===2&&game.rows[0].k!==a.k&&!game.level.stars.length&&!game.level.lamps?.length)respond('Плед готов','Второй ряд за совпадение')
+  }else if(!a.star&&!a.lights){
+   if(game.rows.length===1&&!game.complete)respond('Первый ряд','Нить вплетается в плед',.83);
+   if(game.rows.length<=game.level.rows)startTrail(a.x,108,coats[a.k][5])
+  }
   if(!reduced)el('portrait').animate?.([{transform:'scale(1)'},{transform:'scale(1.14) rotate(-6deg)'},{transform:'scale(1)'}],{duration:420});
   if(!a.star&&!a.lights&&!combo&&clock>holdNotes&&clock>prizeUntil)effect('thread',a.bonus?.245:.18,1,.079);
   say(a.bonus?'+1 ряд в подарок':'+1 ряд',a.x,a.bonus?202:108,a.bonus?'#ffbbb0':honey)
@@ -232,6 +306,7 @@ function evt(type,a){
     const i=hero(game),scores=journey(game.book).done;
     fresh=!scores[game.stage];
     scores[game.stage]=Math.min(scores[game.stage]??Infinity,game.turn);
+    if(fresh&&!side(game))newStitch(stageNo(game));
     const old=data.album[i];
     if(!old&&Loom.meet[i]===stageNo(game)){data.album[i]=record();claimed=true}
     else if(old&&Loom.meet[i]===stageNo(game))old.best=Math.min(old.best||old.turns,game.turn);
@@ -269,7 +344,7 @@ function saveStatus(){
  if(!bar)return;
  const changed=bar.hidden!==persist;
  bar.hidden=persist;
- if(!persist)el('saveReason').textContent=Pocket.warning;
+ if(!persist)el('saveReason').textContent=game.level.name+' · '+game.left+' '+wordMoves(game.left)+'. '+Pocket.warning;
  if(changed){
   el('saveDetails').open=!persist;
   document.body.classList.toggle('unsaved',!persist);
@@ -277,6 +352,9 @@ function saveStatus(){
  }
 }
 function resetScene(){
+ aimPick=loopFor=null;
+ replacedPattern=null;
+ response=trail=null;swapAt=missAt=-10;el('rewardTrail').hidden=true;
  Life.reset();Fabric.reset();Lights.reset();combo=0;lastPair=holdNotes=prizeUntil=lightAt=lastSheet=lastHit=lastRelease=lastPreview=-5;
  lastButton.clear();primeLevel();
  document.body.classList.toggle('wash',!!game.level.laundry);
@@ -363,8 +441,15 @@ function mat(){
 }
 function resize(initial=false){
  const st=getComputedStyle(document.body),ww=document.body.clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight),hh=document.body.clientHeight-parseFloat(st.paddingTop)-parseFloat(st.paddingBottom);
- const w=Math.min(ww,(hh-53)*400/680,562),h=Math.min(hh,765*w/400+52);
- stage.style.setProperty('--u',w/400+'px');stage.style.width=w+'px';stage.style.height=h+'px';
+ // A turn of the device only lays out the existing board. Never re-run
+ // level setup, award a move or release a pending touch on resize.
+ const wide=ww>=540&&hh<=550&&ww>hh*1.32;
+ const w=wide?Math.min((hh-6)*400/452,ww-316,444):Math.min(ww,(hh-53)*400/680,562);
+ const h=wide?hh:Math.min(hh,765*w/400+52);
+ stage.classList.toggle('widePlay',wide);
+ stage.style.setProperty('--board',w+'px');
+ roomForMoon=wide?hh>325:h>=52+735*w/400;hudKey='';trail=null;
+ stage.style.setProperty('--u',w/400+'px');stage.style.width=(wide?Math.min(ww,w+520):w)+'px';stage.style.height=h+'px';
  quality=clamp(devicePixelRatio*w/400,1,2.1);prep(field,400,452,quality);if(!initial)mat();logo();cacheTime=0;
 }
 function caption(){
@@ -374,13 +459,14 @@ function caption(){
  if(g.flying?.mask&&l.rule==='twins')return ['Нашли друг друга!','Мотыльки остаются вместе'];
  if(g.flying?.mask&&l.rule==='tune')return ['Слышишь звон?','Ещё одна нота в мелодии'];
  if(g.flying?.mask)return ['Огонь на нити','Вплетаем его в плед'];
- if(g.flying)return ['Котята в прыжке',l.moon?'Ход не тратится':'Нить вплетается в плед'];
+ if(g.flying)return ['Котята в прыжке','Ход не тратится'];
  if(g.book){const hint=g.bookHint();if(hint)return hint}
  if(l.rule==='rain'&&g.star!==undefined&&!g.link){
   return g.starHit()?['Цветок под котёнком','Отпусти, чтобы полить его']:['Полей цветок','Брось котёнка прямо над ним']
  }
  if(g.link){
   const success=hit&&hit.k===g.current&&!hit.bow;
+  if(!g.book&&!g.hard&&g.layout===0&&!g.rows.length)return ['Нить готова','Выбери место для прыжка'];
   if(l.moon)return ['Прыжок по нити','Выбери место. Ход не тратится'];
   if(l.beacon&&g.lightCount<l.lamps.length){
    if(l.rule==='tune')return litPreview?['Бубенчик № '+(g.lightCount+1),'Отпусти, чтобы он зазвенел']:['Бубенчик № '+(g.lightCount+1),'Коснись его красной нитью'];
@@ -406,7 +492,7 @@ function caption(){
  if(!g.turn&&l.rule==='wind')return ['Звезду сдувает ветер','Поймай её в прыжке'];
  if(!g.turn&&l.rule==='twins')return ['Два мотылька','Поймай обоих за один прыжок'];
  if(!g.turn&&l.rule==='tune')return ['Бубенчики по порядку','За один прыжок звенит один'];
- if(l.moon)return ['Собери восьмого кота','Соедини двух персиковых котят'];
+ if(l.moon)return ['Следующий вид','Соедини двух персиковых котят'];
  if(l.beacon&&g.lightCount<l.lamps.length){
   if(!g.book&&g.layout===13&&!g.turn&&g.current===0)return ['Соедини белых котят','Затем зажги фонарь нитью'];
   if(g.rows.length>=l.rows&&l.rule==='tune')return ['Осталась мелодия','Собери пару с бантиками'];
@@ -414,7 +500,7 @@ function caption(){
   if(g.rows.length>=l.rows)return ['Плед готов. Нужен свет','Собери пару с бантиками'];
   if(!g.book&&g.layout===14&&!g.turn)return ['Два огонька за прыжок','Задень оба красной нитью']
  }
- if(g.turn===0&&!g.book&&g.stage===0&&g.current===0)return drag&&hit?.k===g.current?['Можно отпускать','Получится рыжий кот с бантиком']:['Соедини белых котят','Веди пальцем и отпусти над белым'];
+ if(g.turn===0&&!g.book&&g.stage===0&&g.current===0)return drag&&hit?.k===g.current?['Можно отпускать','Получится рыжий кот с бантиком']:['Найди пару','Опусти над белым котёнком'];
  if(!g.book&&g.layout===7&&g.turn===0&&g.current===0)return ['Соедини белых котят','Прыжок наклонит простыню'];
  if(g.star!==undefined&&l.rule==='post'&&g.rows.length>=l.rows)return ['Осталась почта','Прыжком забери письмо'];
  if(g.star!==undefined&&g.rows.length>=l.rows)return ['Поймай звезду','Прыгни в золотой круг'];
@@ -429,7 +515,7 @@ function caption(){
 }
 let litPreview=0;
 function hud(){
- const g=game,l=g.level,n=l.rows,done=l.moon?g.highest+1:Math.min(n,g.rows.length);
+ const g=game,l=g.level,n=l.rows,done=l.moon?Math.max(g.highest,g.flying?.a.k??0)+1:Math.min(n,g.rows.length);
  const mk=g.stage*1000000+(g.stars+g.lightCount)*10000+g.rows.length*100+done+(g.book?'|'+l.rule:'');
  const changed=mk!==hudKey;
  if(changed||!reduced&&clock-faceTime>1/18){
@@ -444,17 +530,23 @@ function hud(){
   if(el('rewind').disabled!==disabled)el('rewind').disabled=disabled
  }
  const swap=g.ready&&!g.link&&g.left>=2&&!g.end&&queueSwap!==g.turn&&g.queue[g.turn]!==g.queue[g.turn+1];
- const label=swap?'Сменить':g.left<=1&&!g.link&&!g.flying?'Пусто':'Следом';
+ const jumpOnly=!g.left&&(g.link||g.flying||g.pending);
+ const label=jumpOnly?'Прыжок без хода':swap?'Сменить':g.left<=1&&!g.link&&!g.flying?'Пусто':'Следом';
  if(label!==swapState){
-  swapState=label;el('next').disabled=!swap;el('swapLabel').innerHTML=(swap?Stitch('swap'):'')+label;
-  el('next').setAttribute('aria-label',swap?'Поменять текущего котёнка со следующим':label)
+  swapState=label;el('next').disabled=!swap;el('next').classList.toggle('jumpOnly',!!jumpOnly);
+  el('swapLabel').innerHTML=jumpOnly?Stitch('cat'):label;
+  el('next').setAttribute('aria-label',swap?'Сменить котёнка':label)
  }
  if(changed){
   hudKey=mk;
-  const title=g.hard?'Сложно · '+l.name:side(g)?Adventures.title(stageNo(g),testing?null:data):l.moon?'Собери Лунного кота':(stageNo(g)+' · '+l.name);
+  const title=side(g)?Adventures.title(stageNo(g),testing?null:data):l.moon?'Лунный кот':l.name;
+  el('roundTitle').textContent=g.hard?'Сложное испытание':side(g)?'Приключение '+(stageNo(g)-Loom.end):'Уровень '+stageNo(g);
+  moonChain(g,done);
   el('goal').textContent=title;el('goal').classList.toggle('long',title.length>15);
   el('friend').setAttribute('aria-label','Погладить · '+l.name);
-  el('amount').textContent=done+'/'+n;
+  el('amount').textContent=l.moon?'Вид '+done+' из '+n:'Ряды '+done+'/'+n;
+  el('progress').classList.toggle('isMoon',!!l.moon);
+  el('progress').classList.toggle('hasMarks',!!(l.stars.length||l.beacon));
   el('stars').innerHTML=(l.stars.length?'<canvas id="charm"></canvas>'+g.stars+'/'+l.stars.length:'')+(l.beacon?'<canvas id="wick"></canvas>'+g.lightCount+'/'+l.lamps.length:'');
   if(l.stars.length)Lights.stamp(prep(el('charm'),28,28,2.5),starKind(l),14,14,12);
   if(l.beacon)Lights.stamp(prep(el('wick'),28,28,2.5),lightKind(l),14,14,12);
@@ -475,16 +567,20 @@ function hud(){
  }
  const expected=g.link&&!l.moon?Math.min(n,done+1):done;
  if(markKey!==expected){markKey=expected;const kids=el('meter').children;for(let i=0;i<n;i++)kids[i].classList.toggle('expect',i>=done&&i<expected)}
- if(!g.ready&&!g.flying&&!g.complete&&g.danger<.1){
+ if(response&&(clock>=response.until||g.link||g.flying||g.danger>.1||g.pending))response=null;
+ const assist=targetMode?aimControls(g,preview):null;
+ if(preview)preview.picked=targetMode&&!!aimPick;
+ const settling=!g.left&&!g.link&&!g.flying&&!g.complete&&!g.end&&!g.pending&&g.danger<.1;
+ if(!response&&!settling&&!g.ready&&!g.flying&&!g.complete&&g.danger<.1){
   if(g.pending&&tipKey!=='joining'){
    tipKey='joining';el('lead').textContent='Нить готова';el('sub').textContent='Выбери место для прыжка';
   }
   return
  }
- const [title,sub]=Guide.caption(g,preview,!!drag)||caption(),tip=title+sub;
+ const [title,sub,spoken]=response?[response.title,response.sub]:assist?assist:loopFor&&loopFor===g.link?['Петля готова','Прыжок даст ещё один ряд']:settling?['Последний бросок','Дадим котятам докатиться']:Guide.caption(g,preview,!!drag)||caption(),tip=title+sub+(spoken||'');
  if(tip!==tipKey){
   tipKey=tip;el('lead').textContent=title;el('lead').classList.toggle('good',!!g.link);el('sub').textContent=sub;
-  el('spoken').textContent=l.name+'. '+done+' из '+n+(l.beacon?'. Зажжено фонарей '+g.lightCount+' из '+l.lamps.length:'')+'. Осталось ходов '+g.left+'. '+title+'. '+sub;
+  el('spoken').textContent=spoken||l.name+'. '+done+' из '+n+(l.beacon?'. Зажжено фонарей '+g.lightCount+' из '+l.lamps.length:'')+'. Осталось ходов '+g.left+'. '+title+'. '+sub;
  }
 }
 // On lamp boards the thread must show the scored curve even on the first
@@ -522,7 +618,9 @@ function guide(g,p,t){
  }
  c.strokeStyle=color;c.lineWidth=3.25;c.setLineDash([.3,11.4]);c.lineDashOffset=reduced?0:-t*20;c.stroke();
  c.setLineDash([]);
- if(good){
+ if(good&&Guide.firstAim(g)){
+  glint(c,hit.x+hit.r*.74,hit.y-hit.r*.75,6.4,'#ffe895')
+ }else if(good){
   c.globalAlpha=reduced?.88:.81+.14*Math.sin(t*4);
   circ(c,hit.x,railY(g,hit),hit.r+3.4,'#ffe29336',color,2.7);
   c.globalAlpha=.72;circ(c,x,y,Math.min(R[g.current],25),'#ffe79d16',color,1.4);
@@ -556,6 +654,12 @@ function render(dt=0){
  const caught=g.starHit();
  if(drag)listenForAim(drag,caught,litPreview);
  Lights.drawStar(c,g,t,reduced);
+ if(g.star!==undefined&&!g.link&&t-missAt<.76){
+  const u=(t-missAt)/.76,y=g.level.lamps?.length?90:132;
+  c.save();c.globalAlpha=reduced?.88:Math.sin(u*Math.PI);
+  circ(c,g.star,y,reduced?19:17+u*9,null,'#ffe5a4',2.2);
+  glint(c,g.star+15,y-16,6,honey);c.restore()
+ }
  if(link)thread(g.projectCat(link[0],railView),g.projectCat(link[1],railView),x,64,t);
  if(preview)guide(g,preview,t);
  if(g.level.beacon)Lights.drawBoard(c,g,t,reduced);
@@ -581,6 +685,12 @@ function render(dt=0){
    cat(c,g.current,x,64,r*.91*f,{face:caught?'smile':t<blinkTo?'blink':'open',bow:true,lookY:.75,pawL:.7,pawR:.7,angle:s*.035});
    if(caught)Lights.stamp(c,starKind(g.level),x+r*.57,45,13);else heart(c,x+r*.68,44+s*2,8.5,'#ff735f','#fff0d5',2)
   }else{
+   if(t-swapAt<.54){
+    const u=(t-swapAt)/.54;
+    c.save();c.globalAlpha=reduced?.86:Math.sin(u*Math.PI);
+    circ(c,x,42,r*1.28,'#ffd7784d','#ffeaa7',2);
+    glint(c,x+r,42-r*.95,7.8,honey);glint(c,x-r,42+r*.64,5,milk);c.restore()
+   }
    cat(c,g.current,x,42+(drag?0:s*1.7),r*1.16*f,{angle:drag?0:s*.05,lookY:1,face:t<blinkTo?'blink':preview?.target?.k===g.current&&drag?'smile':'open',pawL:drag?.62:0,pawR:drag?.62:0,tail:s*.5})
   }
  }
@@ -594,8 +704,13 @@ function render(dt=0){
   c.globalAlpha=clamp((.88-p.age)*4,0,1);
   txt(c,p.s,p.x,p.y-p.age*45,20,p.col,'#173543',4,'center',.044)
  }
- c.globalAlpha=1;Guide.draw(c,g,t,!!drag);
- c.restore()
+ c.globalAlpha=1;
+ if(preview?.picked){
+  const a=preview.target;
+  if(Number.isInteger(a?.k))circ(c,a.x,railY(g,a),a.r+3.8,null,'#ffed99',2.8);
+  else circ(c,preview.landX,preview.landY,10,null,'#ffed99',2.8)
+ }else if(!response)Guide.draw(c,g,t,!!drag);
+ c.restore();drawTrail(g)
 }
 function fast(){fastUntil=clock+1.35;cacheTime=0}
 function frame(ms){
@@ -643,37 +758,156 @@ function pos(e){
  const x=(e.clientX-r.left)*400/r.width-28;
  return {x:game.sheet&&game.link&&Math.abs(x-W/2)<10?W/2:x,y:(e.clientY-r.top)*452/r.height-16}
 }
-function act(x){
+// Optional two-step controls. Only the existing Board.action commits a turn.
+// A draft aim belongs to one board, one turn and one predicted first contact.
+let targetMode=false,aimPick=null,loopFor=null;
+function hitKey(g,p){
+ const a=p.target;
+ return [g.turn,g.current,a?.id??(a?.pin?'pin':p.hit?.sheet?'rail':'floor'),a?.k,!!a?.bow,
+   g.starHit(p.x),g.lampHits(p.x),g.gateAt(p.x)].join(':')
+}
+function selected(g,p){
+ return !!(aimPick&&p&&aimPick.board===g&&aimPick.link===g.link&&g.ready&&
+  aimPick.x===g.aim&&g.aim===p.x&&aimPick.key===hitKey(g,p))
+}
+function chooseAim(x){
+ if(!targetMode||drag||mode||!game.ready)return;
+ x=game.aimAt(x);
+ aimPick={board:game,x,link:game.link,key:hitKey(game,{...game.guide(x),x})};
+ response=null;hold=null;tipKey='';fast()
+}
+// One candidate per accessible first contact and score mask. Include the
+// center of each kitten, the star and open lanes around obstacles.
+function aimChoices(){
+ const g=game;
+ const xs=[...g.list.map(a=>a.x),g.star,W/2,g.safeX,W-g.safeX].filter(Number.isFinite);
+ for(let x=g.safeX+8;x<W-g.safeX;x+=12)xs.push(x);
+ const choices=new Map();
+ for(let x of new Set(xs)){
+  x=clamp(x,g.safeX,W-g.safeX);
+  const p=g.guide(x),a=p.target;
+  const key=hitKey(g,{...p,x})+(a?.id?'':':'+Math.floor(x*3/W));
+  const distance=Math.abs(x-(g.starHit(x)?g.star:a?.x??W/2));
+  if(!choices.has(key)||choices.get(key).d>distance)choices.set(key,{x,d:distance,target:a})
+ }
+ return [...choices.values()]
+}
+function touchAim(d,end){
+ const tapped=Math.hypot(end.x-d.startX,end.y-d.y)<9?nearKit(end):null;
+ if(!tapped||game.link?.includes(tapped))return chooseAim(end.x);
+ if(game.guide(clamp(end.x,game.safeX,W-game.safeX)).target===tapped)return chooseAim(end.x);
+ const route=aimChoices().filter(o=>o.target===tapped).sort((a,b)=>a.d-b.d)[0];
+ if(route)return chooseAim(route.x);
+ game.aimAt(d.original);
+ respond('Путь закрыт','Выбери другую цель')
+}
+function cycleAim(dir){
+ if(!targetMode||drag||mode||!game.ready)return;
+ const g=game,ordered=aimChoices().sort((a,b)=>dir*(a.x-b.x));
+ const pick=aimPick?ordered.find(o=>dir*(o.x-g.aim)>.45):null;
+ chooseAim((pick||ordered[0]).x)
+}
+function confirmAim(){
+ if(!targetMode||mode||drag||!game.ready||!aimPick)return;
+ const p=game.guide();p.x=game.aim;
+ if(!selected(game,p)){
+  aimPick=null;respond('Цель сместилась','Выбери её ещё раз');return
+ }
+ unlockSound();act(game.aim)
+}
+function setAim(on){
+ if(drag||game.end)return;
+ targetMode=on;aimPick=hold=response=null;
+ stage.classList.toggle('targetMode',on);
+ field.setAttribute('aria-label',on?'Корзинка. Коснись поля или выбери цель стрелками. Затем подтверди.':'Корзинка с котятами. Веди пальцем и отпусти. Стрелки или пробел для игры на клавиатуре.');
+ tipKey='';fast();
+ if(mode==='help')close()
+}
+function aimControls(g,p){
+ const ready=g.ready,picked=selected(g,p);
+ if(!drag&&!picked)aimPick=null;
+ const fire=el('aimFire');
+ fire.disabled=!picked||!!drag;
+ el('aimLeft').disabled=el('aimRight').disabled=!ready||!!drag;
+ const price=g.link?'Прыжок · 0 ходов':'Бросить · 1 ход';
+ if(fire.textContent!==price)fire.textContent=price;
+ if(!ready)return null;
+ const current=Kittens.kind[g.current];
+ const gift=loopFor&&loopFor===g.link;
+ if(!picked)return ['Выбери цель',gift?'Петля даст ещё ряд':'На поле или стрелками',current+'. Выбери цель. '+price];
+ const a=p.target,cat=Number.isInteger(a?.k),same=cat&&a.k===g.current;
+ const subject=cat?Kittens.kind[a.k]+(a.bow?' с бантом':''):a?.pin?'Пуговица':p.hit?.sheet?'Простыня':'Свободное место';
+ const aim=subject[0].toUpperCase()+subject.slice(1);
+ const match=same?(g.link&&a.bow?'Одинаковые банты':'Совпадение'):cat?'Другой цвет':'';
+ const mark=g.starHit()?({rain:'Цветок',post:'Письмо'}[g.level.rule]||'Звезда'):g.lampHits()?'Свет':'';
+ const detail=[match,mark,gift?'Петля':''].filter(Boolean).join(' · ')||'Подтверди выбор';
+ const lane=g.aim<W/3?'Слева':g.aim>2*W/3?'Справа':'В центре';
+ return [aim,detail,'Сверху '+current+'. '+lane+'. '+aim+'. '+detail+'. '+price]
+}
+function canPetGift(){
+ return !strokeGift&&!game.gift&&game.ready&&!game.link&&game.turn>0&&game.left>0
+}
+function canLoopGift(){
+ return game.link&&game.ready&&!game.level.moon&&!knotGift&&!game.complete
+}
+function petGift(a){
+ if(!canPetGift()||!a)return;
+ game.gift=1;strokeGift=true;dirty=true;
+ respond('Ещё один ход!',targetMode?'Теперь выбери цель':'Коснись снова для броска');
+ say('+1 ход',a.x,a.y-a.r-12,honey);effect('bell',.42,1)
+}
+function bonusHelp(){
+ const pet=canPetGift(),loop=canLoopGift(),armed=loop&&loopFor===game.link;
+ return '<details class="moreRules bonusHelp"><summary>Приёмы · '+(game.level.moon?'ещё один ход':'два бонуса')+'</summary>'+
+ '<p>После первого броска, пока есть ходы и нет нити, погладь котёнка трижды из стороны в сторону. Это вернёт один ход.</p>'+
+ (pet?action('petGift',Stitch('paw')+'Погладить · +1 ход','minor'):strokeGift?'<p>Дополнительный ход уже получен.</p>':'')+
+ (game.level.moon?'':'<p>Когда есть нить, проведи от верхнего котёнка вниз и вернись наверх. Петля даст ещё один ряд при прыжке.</p>'+
+  (loop?action('loopGift',armed?'Убрать петлю':'Добавить петлю · +1 ряд','minor'):knotGift?'<p>Петля уже использована.</p>':''))+
+ '<p>Каждый бонус доступен раз за партию. Можно выбрать кнопку вместо жеста.</p></details>'+
+ '<details class="moreRules bonusHelp"><summary>Прицел · '+(targetMode?'по целям':'свободный')+'</summary>'+
+ '<p>В свободном режиме отпусти палец для броска. В режиме «По целям» коснись поля или выбери цель стрелками. Затем подтверди бросок или прыжок. Выбор не тратит ход.</p>'+
+ '<p>Подтверждение действует до перезагрузки игры.</p>'+
+ action('targetMode',targetMode?'Вернуть свободный бросок':'Включить прицел по целям','minor')+'</details>'
+}
+function act(x,gestureLoop=false){
+ const loop=(gestureLoop||loopFor&&loopFor===game.link)&&canLoopGift();
  const before=!game.hard&&!rewound&&!game.link&&game.ready&&paws()>=3?JSON.parse(JSON.stringify(snapshot())):null;
- if(game.action(x)){if(before)rewind=before;fast();dirty=true;return true}return false
+ if(game.action(x)){
+  if(loop&&game.flying){knotGift=true;game.flying.extra=true}
+  aimPick=loopFor=null;
+  if(before)rewind=before;fast();dirty=true;return true
+ }
+ return false
 }
 function nearKit(p){
  return game.list.find(a=>Math.abs(a.vy)<32&&Math.hypot(a.x-p.x,a.y-p.y)<a.r*.94)
 }
 function trace(d,p){
  const a=d.kitten;
- if(!a||game.link||d.cancel||d.touched)return;
+ if(!a||game.link||d.cancel||d.touched||!game.list.includes(a))return;
  if(Math.abs(p.y-a.y)>a.r||Math.abs(p.x-a.x)>a.r*1.44){d.kitten=null;return}
  const dx=p.x-d.anchor;
  if(Math.abs(dx)>Math.max(9,a.r*.42)){
   if(d.dir!==Math.sign(dx)){d.dir=Math.sign(dx);d.bends++}
   d.anchor=p.x;
-  if(d.bends===2)Life.trigger(a,'pet');
+  if(d.bends===2){
+   // A visible pet reply commits this contact to stroking. A third
+   // stroke can still earn a gift, but releasing can never drop a kitten.
+   d.petting=true;game.aimAt(d.original);Life.trigger(a,'pet');
+   respond('Мур-р-р…','Чтобы бросить, коснись снова')
+  }
   if(d.bends>=3){
    d.touched=true;Life.trigger(a,'love');purr();scatter(a.x,a.y,7,a.k);game.aimAt(d.original);
-   if(!strokeGift&&game.turn>0&&game.left){
-    game.gift=1;
-    strokeGift=true;dirty=true;say('+1 ход',a.x,a.y-a.r-12,honey);effect('bell',.42,1)
-   }
+   petGift(a)
   }
  }
 }
 field.addEventListener('pointerdown',e=>{
- if(pause()||drag||!e.isPrimary||e.button!==0||game.end||game.after)return;
+ if(pause()||drag||!e.isPrimary||e.button!==0||game.end||game.after||targetMode&&!game.ready)return;
  unlockSound();const p=pos(e);if(p.y< -8||p.y>B+20)return;
  const a=game.ready&&!game.link?nearKit(p):null;
- drag={rect:field.getBoundingClientRect(),id:e.pointerId,x:p.x,y:p.y,dir:0,bends:0,anchor:p.x,kitten:a,original:game.aim,link:game.link,started:clock};
- field.setPointerCapture(e.pointerId);hold=null;fast();
+ drag={rect:field.getBoundingClientRect(),id:e.pointerId,x:p.x,startX:p.x,y:p.y,dir:0,bends:0,anchor:p.x,kitten:a,original:game.aim,link:game.link,started:clock};
+ field.setPointerCapture(e.pointerId);aimPick=hold=response=null;fast();
  if(game.ready)game.aimAt(p.x)
 });
 field.addEventListener('pointermove',e=>{
@@ -682,30 +916,40 @@ field.addEventListener('pointermove',e=>{
  drag.x=p.x;trace(drag,p);
  if(game.link&&drag.y<106&&p.y>280)drag.pulled=true;
  if(drag.pulled&&p.y<130&&!drag.loop){drag.loop=true;Life.trigger(game.link?.[0],'love')}
- if(game.ready&&!drag.touched)game.aimAt(p.x)
+ if(game.ready&&!drag.petting)game.aimAt(p.x)
 });
 field.addEventListener('pointerup',e=>{
  if(!drag||drag.id!==e.pointerId)return;
- const d=drag,x=pos(e).x;drag=null;
- if(pause()||d.cancel||d.touched||d.link!==game.link||game.end)return;
+ const d=drag,end=pos(e),x=end.x;drag=null;
+ if(pause()||d.cancel||d.link!==game.link||game.end)return;
+ if(d.petting){if(!response)respond('Мур-р-р…','Чтобы бросить, коснись снова');return}
 
- const loop=d.loop&&game.link&&!game.level.moon&&!knotGift&&!game.complete;
- if(!act(x)){
+ if(targetMode){
+  if(d.loop&&canLoopGift())loopFor=game.link;
+  if(game.ready)touchAim(d,end);
+  return
+ }
+ if(!act(x,d.loop)){
   if(!game.pending&&!game.after&&game.left&&game.block<=.14&&!game.flying)hold={link:game.link,x,until:clock+.15}
- }else if(loop){
-  knotGift=true;game.flying.extra=true
  }
 });
-field.addEventListener('pointercancel',()=>{drag=hold=null});
+field.addEventListener('pointercancel',()=>{
+ if(targetMode&&drag&&game.ready&&drag.link===game.link)game.aimAt(drag.original);
+ aimPick=drag=hold=null
+});
 field.addEventListener('contextmenu',e=>e.preventDefault());
 el('next').onclick=()=>{
  if(!game.ready||game.link||game.left<2||drag||mode||queueSwap===game.turn)return;
  unlockSound();let q=game.queue,j=game.turn;
  if(q[j]===q[j+1]){Life.trigger(game.list[game.list.length-1],'surprise');ping();return}
- [q[j],q[j+1]]=[q[j+1],q[j]];queueSwap=j;Guide.event(game,'swap');
+ [q[j],q[j+1]]=[q[j+1],q[j]];aimPick=null;queueSwap=j;Guide.event(game,'swap');
  game.aimAt(game.aim);aimTime=clock;fast();dirty=true;hudKey='';effect('jump',.27);
- if(!reduced)el('upcoming').animate?.([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:280})
+ swapAt=clock;respond('Теперь '+Kittens.kind[game.current],'Целься в такого же котёнка',.92)
 };
+el('aimExit').onclick=()=>setAim(false);
+el('aimLeft').onclick=()=>cycleAim(-1);
+el('aimRight').onclick=()=>cycleAim(1);
+el('aimFire').onclick=confirmAim;
 el('friend').onclick=()=>{
  if(game.end||mode||drag)return;
  unlockSound();cheer=clock;purr();Harbour.pulse(10);
@@ -714,7 +958,7 @@ el('friend').onclick=()=>{
 };
 document.addEventListener('keydown',e=>{
  if(mode&&e.key==='Tab'){
-  const controls=[...paper.querySelectorAll('button:not(:disabled),input,select,a[href],[tabindex="0"]'),
+  const controls=[...paper.querySelectorAll('button:not(:disabled),input,select,summary,a[href],[tabindex="0"]'),
    ...el('saveAlert').querySelectorAll('summary,button')].filter(n=>n.getClientRects().length);
   if(!controls.length)return;
   const i=controls.indexOf(document.activeElement);
@@ -728,12 +972,17 @@ document.addEventListener('keydown',e=>{
  if(pause()||e.target.tagName==='BUTTON'||game.end)return;
  if(['ArrowLeft','ArrowRight',' ','Enter'].includes(e.key)){
   e.preventDefault();unlockSound();fast();
+  if(targetMode){
+   if(e.key.startsWith('Arrow'))cycleAim(e.key==='ArrowLeft'?-1:1);
+   else if(!e.repeat)confirmAim();
+   return
+  }
   if(e.key.startsWith('Arrow'))game.aimAt(game.aim+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?2:10));
   else if(!e.repeat)act(game.aim)
  }
 });
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){save();drag=hold=null;}
+ if(document.hidden){save();aimPick=drag=hold=null;}
  else{prev=0;fast();render()}
 });
 window.addEventListener('pagehide',save);
@@ -747,6 +996,7 @@ function show(m,html,nox=false){
  if(mode==='post'||mode==='keepsake')Postcards.dispose();
  if(mode==='city'){clearTimeout(mapTimer);Town.stop()}
  if(mode==='quiet')Quiet.stop();
+ if(mode==='sound')Sound.stopPreview();
  if(m==='story'||m==='storyText'||m==='world')soundscape('rest',.49);
  else if(m==='city'||m==='house')soundscape(page,.83);
  else if(m==='quiet'||m==='chooser')soundscape('rest',.42);
@@ -755,7 +1005,7 @@ function show(m,html,nox=false){
  else if(m==='result'||m==='hardWin')soundscape('basket',.49);
  else if(m==='albumItem')soundscape(area(viewed),.63);
  else if(mode==='quiet'||mode==='chooser'||mode==='sound')soundscape(page,.62);
- drag=hold=null;combo=0;mode=m;restScene=null;paper.dataset.mode=m;
+ aimPick=drag=hold=null;combo=0;mode=m;restScene=null;paper.dataset.mode=m;
  paper.classList.remove('watching');veil.classList.toggle('landscape',m==='city');
  const scenic=['film','world','story','storyText','rankGuide','adventures','volume','shelf','city','quiet','trials','rewards','chooser','hardWin','house','albumItem','result','post','confirm','keepsake'].includes(m);
  document.body.classList.toggle('scenic',scenic);
@@ -773,8 +1023,10 @@ function close(){
  if(mode==='post'||mode==='keepsake')Postcards.dispose();
  if(mode==='city'){clearTimeout(mapTimer);Town.stop()}
  if(mode==='quiet')Quiet.stop();
+ if(mode==='sound')Sound.stopPreview();
  soundscape('basket',.58);restScene=null;document.body.classList.remove('scenic');mode='';veil.hidden=true;stage.inert=false;paper.innerHTML='';if(savedFocus?.isConnected)savedFocus.focus?.({preventScroll:true});savedFocus=null;prev=0;carry=0;fast();Harbour.reduce(reduced);render()
 }
+let replacedPattern=null;
 let viewed=0,postOrigin='',confirmOrigin='',target=0,fromMenu=false;
 let previousRewards='',trialFrom='',trialChapter=0,rewardFrom='',soundFrom='',quietCat=0,visitPet=false,heldTime=0;
 function back(){
@@ -790,8 +1042,10 @@ function back(){
   return
  }
  if(mode==='pocket'){menu();return}
+ if(mode==='patterns'||mode==='souvenirs'){result();return}
+ if((mode==='post'||mode==='keepsake')&&postOrigin==='souvenirs'){souvenirs();return}
  if(mode==='house'){city();return}
- if(mode==='adventures'){if(extraPage)extra(0);else if(extraFrom==='albumItem')viewCat(viewed,viewOrigin);else if(extraFrom==='result')result();else if(extraFrom==='pause')menu();else if(extraFrom==='rewards')rewards(rewardFrom);else shelf('shelf');return}
+ if(mode==='adventures'){if(extraPage===-1&&seasonFrom)extra(seasonFrom);else if(extraPage)extra(0);else if(extraFrom==='city')city();else if(extraFrom==='albumItem')viewCat(viewed,viewOrigin);else if(extraFrom==='result')result();else if(extraFrom==='pause')menu();else if(extraFrom==='rewards')rewards(rewardFrom);else shelf('shelf');return}
  if(mode==='replaceRun'){if(confirmOrigin==='adventures')extra(extraPage);else if(confirmOrigin==='shelf')shelf('shelf');else if(confirmOrigin==='result')result();else if(confirmOrigin==='house')house();else if(confirmOrigin==='volume')volume(bookPage);else if(confirmOrigin==='pause')menu();else if(confirmOrigin==='albumItem')viewCat(viewed,viewOrigin);else city();return}
  if(mode==='volume'){shelf('volume');return}
  if(mode==='rankGuide'){
@@ -808,6 +1062,7 @@ function back(){
   if(trialFrom==='rewards')rewards(previousRewards);
   else if(trialFrom==='house')house();
   else if(trialFrom==='city')city();
+  else if(trialFrom==='pause')menu();
   else if(game.end)result();else close();return
  }
  if(mode==='rewards'&&rewardFrom==='hardWin'){result();return}
@@ -824,6 +1079,7 @@ function back(){
   if(quietOrigin==='result'||quietOrigin==='hardWin'){result();return}
   if(quietOrigin==='albumItem')viewCat(viewed,viewOrigin);
   else if(quietOrigin==='rewards')rewards(rewardFrom);
+  else if(quietOrigin==='pause')menu();
   else if(quietOrigin==='city'||game.end)city();
   else close();
   return
@@ -845,15 +1101,39 @@ function back(){
  if(mode!=='result'&&mode!=='hardWin')close()
 }
 const undoButton=()=>rewind&&!rewound&&!game.hard?action('undo','Отменить бросок · 1 раз','minor'):'';
+// Read the board once for pause, the rules and the loss recap.
+function goalList(g){
+ const l=g.level;
+ if(l.moon)return [['Виды',Math.min(8,Math.max(g.highest,g.flying?.a.k??0)+1),8]];
+ const goals=[['Ряды',Math.min(l.rows,g.rows.length),l.rows]];
+ if(l.stars.length)goals.push([({rain:'Цветы',post:'Письма'})[l.rule]||'Звёзды',g.stars,l.stars.length]);
+ if(l.beacon)goals.push([({tune:'Звонки',twins:'Мотыльки'})[l.rule]||'Фонари',g.lightCount,l.lamps.length]);
+ return goals
+}
+function goalChips(g){
+ return '<div class="goalChips">'+goalList(g).map(([label,n,max])=>
+  '<span'+(n>=max?' class="done"':'')+'>'+label+' <b>'+n+'/'+max+'</b></span>').join('')+'</div>'
+}
 function menu(){
  if(game.end)return;
- show('pause',header(game.hard?'Сложно · '+game.level.name:side(game)?Adventures.title(stageNo(game),testing?null:data):houseName(stageNo(game))+' · Уровень '+stageNo(game),'Пауза')+'<p>'+(game.level.moon?'Собери Лунного кота':'Плед для '+game.level.for+' · '+Math.min(game.rows.length,game.level.rows)+' / '+game.level.rows)+'</p>'+
- action('close','Продолжить')+undoButton()+'<div class="actions">'+action('sound',Stitch(data.sound?'ear':'mute')+'Звук','minor')+action('help',Stitch('help')+'Правила','minor')+'</div>'+
- (game.hard?action('leave','К обычной игре','minor'):side(game)?action('extra'+stageNo(game),'К приключениям','minor')+action('advance','К сюжету','minor'):'')+
-  action('city','В город','minor')+action('shelf','Плед города · '+Loom.sum(data)+'/360','minor')+
- '<div class="actions">'+action('story',Stitch('album')+'История','minor')+(testing?'':action('pocket',Stitch('ribbon')+'Мой прогресс','minor'))+'</div>'+
- '<div class="actions">'+flat('retry','Заново')+(testing?'':flat('resetProgress','Сбросить весь прогресс'))+'</div>'+
- (persist?'':'<p>'+Pocket.warning+'</p>')+'<p id="offlineStatus" role="status"></p>'+studioControl());
+ const n=stageNo(game),l=game.level,sideRun=side(game),attempt=game.hard?'Сложный уровень':sideRun?Adventures.title(n,testing?null:data):houseName(n)+' · Уровень '+n;
+ const pauseHint=l.moon?'Два одинаковых котёнка дают следующий вид. Дойди до восьмого.':
+  sideRun&&l.rail&&!game.turn?'Прыжок наклонит простыню.'+(l.stars.length?' Поймай звезду в прыжке.':''):'';
+ const warning=persist?'':'<p class="savePause" role="alert">Эта партия не сохранена. '+Pocket.warning+'</p>';
+ show('pause','<canvas id="pauseLogo" class="pauseMark" role="img" aria-label="Клубком"></canvas>'+header(attempt,'Пауза')+
+  '<div class="pauseScene"><canvas id="pauseHero" aria-hidden="true"></canvas><div><b>'+l.name+'</b> · '+game.left+' '+wordMoves(game.left)+goalChips(game)+'</div></div>'+
+  (pauseHint?'<p class="pauseHint">'+pauseHint+'</p>':'')+warning+
+  action('close','Продолжить')+undoButton()+
+  '<div class="actions">'+action('sound',Stitch(data.sound?'ear':'mute')+'Звук','minor')+action('help',Stitch('help')+'Правила','minor')+'</div>'+
+  '<div class="pauseLinks">'+flat('city',Stitch('city')+'В город')+flat('quiet',Stitch('rest')+'Отдых')+
+  (game.hard?flat('leave','К обычной игре'):sideRun?flat('extra'+n,'К приключениям')+flat('advance','К сюжету'):(residents().length?flat('challengers',Stitch('paw')+'Сложные'):''))
+  +(testing?flat('shelf','Все уровни'):flat('pocket',Stitch('ribbon')+'Мой прогресс'))+'</div>'+
+  flat('retry','Начать уровень заново')+
+  '<p id="offlineStatus" role="status"></p>'+studioControl());
+ if(typeof Atelier!=='undefined'){
+  Atelier.word(prep(el('pauseLogo'),243,62,2));
+  Atelier.portrait(prep(el('pauseHero'),92,84),l.cat,currentRows(),l.moon?6:l.rows,game.complete,hero(game),{})
+ }
  globalThis.showOfflineStatus?.();
  let taps=0,last=0;
  el('modalTitle').onclick=()=>{
@@ -896,24 +1176,34 @@ function story(origin=mode){
   storyFrom=origin;storyScroll=0
  }
  let items='';
- for(let id=0;id<13;id++){
+ const count=unlockedFilm(13)?14:13;
+ for(let id=0;id<count;id++){
   const available=unlockedFilm(id),pos=Cinema.levels[id],len=Math.ceil(Cinema.lengths[id]+(id===12?Cinema.lengths[13]:0));
-  const label=!id?'Пролог':id===12?'Финал':names[id-1];
+  const label=!id?'Пролог':id===12?'Финал':id===13?'Эпилог':names[id-1];
   const tag=available?label+' · '+len+' с':'После уровня '+pos;
-  items+='<div class="storyRow"><button class="storyWatch" data-do="watch'+id+'" '+(available?'':'disabled')+'><canvas id="filmIcon'+id+'" aria-hidden="true"></canvas><span><small>'+tag+'</small><b>'+(available?Cinema.names[id]:label)+'</b></span>'+
-  (available?Stitch('play'):'<i class="sewnLock" aria-hidden="true"></i>')+'</button>'+
-  (available&&id?'<button data-do="text'+id+'" class="storyRead" aria-label="Читать главу «'+label+'»">'+Stitch('album')+'</button>':'')+'</div>'
+  const unseen=available&&!(data.cinema&(1<<id)),title=available?Cinema.names[id]:label;
+  const cover=available&&typeof FilmIndex!=='undefined'&&FilmIndex[id]?
+   '<img alt="" loading="lazy" decoding="async" src="films/'+String(id).padStart(2,'0')+'.webp?v='+FilmIndex[id].version+'">':'';
+  const play='<button class="storyWatch'+(available&&id&&id<13?' withText':'')+'" data-do="watch'+id+'" '+(available?'aria-label="Смотреть · '+title+' · '+len+' с'+(unseen?' · Новый мультфильм':'')+'"':'disabled')+'>'+
+   '<span class="storyArt"><canvas id="filmIcon'+id+'" aria-hidden="true"></canvas>'+cover+
+   (available?Stitch('play'):'<i class="sewnLock" aria-hidden="true"></i>')+(unseen?Stitch('star'):'')+'</span>'+
+   '<span class="storyTitle"><small>'+tag+'</small><b>'+title+'</b>'+(!id||id===13?'<span>Смотреть</span>':'')+'</span></button>';
+  items+='<div class="storyRow">'+play+(available&&id&&id<13?'<button data-do="text'+id+'" class="storyRead" aria-label="Читать главу «'+label+'»">'+Stitch('book')+'Читать</button>':'')+'</div>'
  }
  show('story',header('История города','Место с краешку')+
  '<button class="nightNote" data-do="world"><span>'+Stitch('star')+' Ночь открытых окон</span>'+Stitch('arrow')+'</button>'+
- '<div class="storyList">'+items+'</div>'+(unlockedFilm(13)?action('watch13',Stitch('rest')+'Снова под плед','minor'):''));
- for(let id=0;id<13;id++){
-  const a=prep(el('filmIcon'+id),68,66,2);
-  const i=id?last(chapters[id-1]):0,ok=unlockedFilm(id);
-  circ(a,33,33,30,ok?'#294b61':'#ecd7b5');
-  a.setLineDash([2,3]);circ(a,33,33,27,null,ok?'#f4cc89':'#b99469',1.25);a.setLineDash([]);
-  if(!ok)star(a,33,33,13.5,'#f7e9c9','#c69e77',.06);
-  else{cat(a,levels[i].cat,32,34,21,{id:i,tilt:Math.sin(i)*.13,small:true,face:id%3?'open':'smile'});if(!(data.cinema&(1<<id)))star(a,54,12,8,honey,'#a65247',.16)}
+ '<div class="storyList">'+items+'</div>');
+ for(let id=0;id<count;id++){
+  const icon=el('filmIcon'+id),a=prep(icon,92,92,2);
+  const img=icon.nextElementSibling;
+  if(img?.tagName==='IMG'){
+   const showImage=()=>img.classList.add('loaded');
+   if(img.complete&&img.naturalWidth)showImage();else img.onload=showImage
+  }
+  const i=id===13?99:id?last(chapters[id-1]):0,ok=unlockedFilm(id);
+  box(a,0,0,92,92,13,ok?'#294b61':'#ecd7b5');
+  a.setLineDash([2,3]);box(a,5,5,82,82,10,null,ok?'#f4cc89':'#b99469',1.25);a.setLineDash([]);
+  if(ok)cat(a,levels[i].cat,45,48,30,{id:i,tilt:Math.sin(i)*.13,small:true,face:id%3?'open':'smile'})
  }
  paper.scrollTop=storyScroll
 }
@@ -999,25 +1289,33 @@ function soundStatus(state){
  b.setAttribute('aria-label','Настроить звук. '+(warn?msgs[state]:data.sound?'Сейчас включён':'Сейчас выключен'));
  if(mode==='city'&&el('citySound'))el('citySound').innerHTML=Stitch(key);
  if(mode!=='sound')return;
- el('audible').textContent=msgs[state];
+ const disabled=!(window.AudioContext||window.webkitAudioContext);
+ const info=disabled?msgs.unsupported:!data.sound?'После пробы звук останется выключен.':state==='ready'?'Проба воспроизводится один раз.':msgs[state];
+ const note=el('audible');note.dataset.info=info;
+ if(!note.dataset.preview)note.textContent=info;
  const btn=paper.querySelector('[data-do="toggleSound"]');
- if(btn)btn.innerHTML=Stitch(data.sound?'mute':'ear')+(data.sound?'Выключить звук':'Включить звук');
- for(const b of paper.querySelectorAll('[data-do="voice"],[data-do="checkSound"]'))b.disabled=state==='unsupported'
+ if(btn){
+  btn.setAttribute('aria-checked',String(data.sound));
+  btn.innerHTML='Звук в игре<small>'+(data.sound?'Вкл.':'Выкл.')+'</small><i aria-hidden="true"></i>';
+  btn.disabled=disabled
+ }
+ for(const b of paper.querySelectorAll('[data-do="voice"],[data-do="checkSound"]'))b.disabled=disabled
 }
 function enable(on){
+ if(mode==='sound')delete el('audible').dataset.preview;
  data.sound=on;Sound.setEnabled(on);save();soundStatus(Sound.status())
 }
 function soundMenu(){
  soundFrom=mode;
  const i=soundFrom==='city'?favorite():hero(game);
  const range=(key,title)=>'<label class="volume"><span>'+title+'</span><input type="range" min="0" max="100" step="1" value="'+Math.round(data.mix[key]*100)+'" id="vol-'+key+'"><output>'+Math.round(data.mix[key]*100)+'%</output></label>';
- show('sound',header('','Звук')+'<p id="audible" role="status"></p>'+
+ show('sound',header('','Звук')+
+ '<button class="masterSound" role="switch" aria-label="Звук в игре" data-do="toggleSound"></button>'+
  '<div class="mix">'+range('music','Музыка')+range('effects','Эффекты')+'</div>'+
  '<div class="listen"><canvas id="sample"></canvas><div><h2>'+levels[i].name+'</h2><p class="voice">Мурчание · '+Sound.voice(i).toLowerCase()+'</p></div></div>'+
- action('voice',Stitch('play')+'Послушать мурчание')+
+ action('voice',Stitch('play')+'Послушать один раз')+
  action('checkSound',Stitch('ear')+'Проверить звук','minor')+
- '<p class="audioHelp">Прозвучат тихие шаги и кошачье «мрр». Если тихо, проверь громкость медиа и подключённые наушники.</p>'+
- flat('toggleSound','')+flat('back','Назад'));
+ '<p id="audible" class="audioHelp" role="status" aria-live="polite"></p>'+flat('back','Назад'));
  cat(prep(el('sample'),120,100,2),levels[i].cat,60,51,43,{id:i,face:'smile',tilt:-.06});
  for(const key of ['music','effects']){
   const slider=el('vol-'+key);
@@ -1025,13 +1323,22 @@ function soundMenu(){
    data.mix[key]=slider.valueAsNumber/100;
    slider.nextElementSibling.textContent=slider.value+'%';
    Sound.mix(data.mix.music,data.mix.effects);
-   if(!data.sound&&slider.valueAsNumber>0)enable(true)
   };
   slider.onchange=()=>{save();if(key==='effects')effect('bell',.47)}
  }
  soundStatus(Sound.status())
 }
-function previewPurr(){enable(true);Sound.purr(soundFrom==='city'?favorite():hero(game),true)}
+function listenOnce(purr){
+ const note=el('audible');
+ const report=state=>{
+  if(mode!=='sound'||el('audible')!==note)return;
+  const messages={loading:'Загружаем звук…',playing:purr?'Слышишь мурчание?':'Два шага и звонок',missing:'Не удалось загрузить звук. Проверь соединение и попробуй ещё раз.',blocked:'Звук прервался. Проверь громкость и попробуй ещё раз.'};
+  if(state==='done'||state==='unsupported'){delete note.dataset.preview;note.textContent=note.dataset.info}
+  else{note.dataset.preview=state;note.textContent=messages[state]}
+ };
+ if(purr)Sound.preview(soundFrom==='city'?favorite():hero(game),report);
+ else Sound.test(report)
+}
 const lessons={
  lamp:'Задень фонарик красной нитью и отпусти. Можно зажечь несколько за прыжок.',
  tune:'Звони в бубенчики по порядку. Задень нитью нужный номер. За прыжок зазвонит один.',
@@ -1055,7 +1362,9 @@ function help(){
   for(const k of kinds)rules.push(lessons[k])
  }
  rules.push('Кнопка «Сменить» меняет местами котёнка над корзиной и следующего. Один раз до броска, если они разные.');
- show('help',header(chap(place(game)),l.moon?'Лунная крыша':'Как связать плед')+(l.tip?'<p>'+l.tip+'</p>':'')+(Guide.available(game)?action('rehearse',Stitch('play')+'Показать на поле','minor'):'')+'<canvas id="ladder"></canvas><div class="info">'+rules.map((r,i)=>'<div class="note"><canvas id="rule'+i+'"></canvas><span>'+r+'</span></div>').join('')+'</div><p>'+(l.moon?'На крыше собери последнего кота в цепочке. Здесь ряды уже не нужны.':'Каждый бросок стоит один ход. Прыжки бесплатны. Оставляй место в корзине.')+'</p>'+action('back','Понятно'));
+ show('help',header(chap(place(game)),l.moon?'Лунная крыша':'Как связать плед')+goalChips(game)+
+  (l.moon?'<p>Начинаешь с пяти видов. Собирай одинаковых в пары до восьмого — Лунного кота.</p>':l.tip?'<p>'+l.tip+'</p>':'')+
+  (!l.moon&&kinds.length?'<p class="pauseHint">'+(l.beacon&&game.lightCount<l.lamps.length?lessons[lightKind(l)]:game.star!==undefined?lessons[starKind(l)]:l.rail?lessons.rail:'Нужные предметы собраны. Осталось довязать плед.')+'</p>':'')+(Guide.available(game)?action('rehearse',Stitch('play')+'Показать на поле','minor'):'')+'<canvas id="ladder"></canvas><details class="moreRules"><summary>Бросок, прыжок и обмен</summary><div class="info">'+rules.map((r,i)=>'<div class="note"><canvas id="rule'+i+'"></canvas><span>'+r+'</span></div>').join('')+'</div><p>'+(l.moon?'На крыше собери последнего кота в цепочке. Здесь ряды уже не нужны.':'Каждый бросок стоит один ход. Прыжки бесплатны. Оставляй место в корзине.')+'</p></details>'+bonusHelp()+action('back','Понятно'));
  const a=prep(el('ladder'),324,43);
  for(let i=0;i<8;i++){cat(a,i,18+i*40.9,22,12+i*.64,{small:true});if(i<7)txt(a,'›',38+i*40.9,21,15,ink)}
  for(let i=0;i<rules.length;i++){
@@ -1219,6 +1528,34 @@ function focusLocation(loc){
  const goal=current.loc===loc?current:houses.find(h=>completed(h)<h.last-h.first+1)||houses[0];
  if(goal)Town.focus(goal.id)
 }
+// A cue is consumed once by each view. Never encode transient animation in a save.
+let townArrival=0,stitchLevel=0;
+function newStitch(n){
+ stitchLevel=n;
+ if(n===1||n===48)townArrival=n;
+ const unlocked=adventureDoors.find(s=>s.gate===Loom.sum(data));
+ if(unlocked)markVisit(unlocked,false)
+}
+// Discovery is local to this installation. Unavailable storage never blocks a visit.
+const adventureDoors=[
+ {gate:48,from:661,to:780,title:'Вышивки',art:'scarf'},
+ {gate:144,from:781,to:900,title:'Времена года',art:'leaf'},
+ {gate:246,from:901,to:1000,title:'Тайны города',art:'look'}
+];
+const visitKey=KEY+'.adventure-tabs';
+let visited=0;
+try{visited=Number(localStorage.getItem(visitKey))&7}catch{}
+function markVisit(section,seen=true){
+ if(testing)return;
+ const bit=1<<adventureDoors.indexOf(section);
+ visited=seen?visited|bit:visited&~bit;
+ try{localStorage.setItem(visitKey,String(visited))}catch{}
+}
+function discoveries(){
+ const n=Loom.sum(data);
+ return testing?[]:adventureDoors.filter((s,i)=>n>=s.gate&&!(visited&(1<<i))&&!Loom.count(data,s.from,s.to))
+}
+const openDoor=d=>d.from===781?'seasons':'extra'+d.from;
 let cityFromPause=false,observing=false,mapView,mapHeight=0,mapTimer=0,focused;
 function mapDistrict(p){
  page=p;
@@ -1282,7 +1619,9 @@ function mountTown(places){
  }
  mapHeight=height;
  const spool=el('spool'),travel=spool.parentNode.clientHeight-28;
- Town.mount(town,{page,focused,onFocus:mapFocus,height,margin,density,observing,above,below,view:mapView,districts:places,levels,album:data.album,medals:data.medals,special:scarf()?favorite():-1,reduced,
+ const arrival=townArrival;
+ townArrival=0;
+ Town.mount(town,{page,focused,arrival,firstSteps:!testing&&!residents().length,onFocus:mapFocus,height,margin,density,observing,above,below,view:mapView,districts:places,levels,album:data.album,medals:data.medals,special:scarf()?favorite():-1,reduced,
   onCue:key=>effect(key,key==='splash'?.31:.226),
   onCat:i=>{effect('paw',.21);quiet(i,'city',true)},onDistrict:j=>{ping();house(j)},onView:(y,p)=>{
    mapView=y;spool.style.transform='translateY('+(travel*p).toFixed(1)+'px)'
@@ -1297,8 +1636,8 @@ function mapAction(){
  const inSide=side(g)&&g.end!=='win';
  const started=g===game?attemptStarted(g,queueSwap):attemptStarted(g.saved);
  const final=!g.hard&&!inSide&&Loom.sum(data)===Loom.end&&(!started||g.end==='win');
- const label=final?'Мой плед':g.hard?'Сложный':g.end&&g.end!=='win'?'Ещё раз':started&&!g.end?'Продолжить':'Играть';
- const subtitle=final?'360 стежков':inSide&&g.saved?Adventures.title(num,testing?null:data):inSide?'Приключение':g.hard?g.level.name:num+' · '+levels[Loom.helpers[num]].name;
+ const label=final?'Мой плед':g.hard?'Сложный':g.end&&g.end!=='win'?'Ещё раз':started&&!g.end?'Продолжить':inSide?Adventures.verb(data,num):'Играть';
+ const subtitle=final?'360 стежков':inSide?Adventures.title(num,testing?null:data):g.hard?g.level.name:num+' · '+levels[Loom.helpers[num]].name;
  const i=final?favorite():g.hard||inSide?hero(g):Loom.helpers[num];
  return {id:final?'shelf':'continue',final,label,subtitle,i}
 }
@@ -1307,7 +1646,10 @@ function city(p=page){
  page=clamp(p,0,3);
  const dest=destination(),n=residents().length;
  const places=districtInfo(dest);
- const firstVisit=!testing&&!data.started&&!game.hard&&!game.turn&&stageNo(game)===1&&!n&&!Loom.sum(data);
+ const firstSteps=!testing&&!n&&!Loom.sum(data);
+ const firstVisit=firstSteps&&!game.hard&&!game.turn&&!game.end&&stageNo(game)===1;
+ const news=discoveries(),door=news[0];
+ const newTab=door?'<button class="newTab" data-do="'+(news.length>1?'extra0':openDoor(door))+'">'+Stitch('star')+(news.length>1?'Новое':door.title)+'</button>':'';
  const tabs=names.map((name,j)=>{
   const group=Math.floor(j/3),mark=['sea','leaf','city','star'][group];
   const head=j%3?'':'<h2>'+Stitch(mark)+districts[group]+'</h2>';
@@ -1324,15 +1666,15 @@ function city(p=page){
  '<div id="skyline"><div id="mapTools">'+icon('back','back','Назад')+
  '<button id="citySound" class="tack" data-do="sound" aria-label="Музыка и звук" title="Музыка и звук">'+Stitch(data.sound?'ear':'mute')+'</button>'+
  '<div id="modalTitle"><button id="areaTag" aria-controls="areas" aria-expanded="false" data-do="areas" aria-label="'+districts[page]+'. Выбрать район"><strong id="mapPlace">'+districts[page]+'</strong>'+Stitch('down')+
- '<span>'+Stitch('cat')+'Котята '+n+'/100</span></button></div>'+
- icon('rewards','present','Награды','prizeTag')+'</div>'+
+ (firstSteps?'':'<span>'+Stitch('cat')+'Котята '+n+'/100</span>')+'</button></div>'+
+ (firstSteps?'':icon('rewards','present','Награды','prizeTag'))+'</div>'+
  '<button class="tack" id="lookOut" data-do="lookOut" title="Спрятать кнопки" aria-label="Спрятать кнопки" aria-pressed="false">'+Stitch('look')+'</button></div>'+
- '<button id="mapBooks" class="shelfTab" data-do="shelf">'+Stitch('album')+'<span>'+(testing?'Тест · все уровни':'Сюжет · '+Loom.sum(data)+'/360')+'</span></button>'+
+ '<div id="mapBooks"><button class="shelfTab" data-do="shelf">'+Stitch('album')+(testing?'Тест · все уровни':firstSteps||door?'Уровни':'Уровни · '+Loom.sum(data)+'/360')+'</button>'+newTab+'</div>'+
  '<button id="returnHome" data-do="returnHome" hidden>'+Stitch('back')+'<span>'+(game.hard&&!game.end?'К испытанию':'К уровню '+routePin())+'</span></button>'+
  '<nav id="areas" aria-label="Перейти в локацию" hidden>'+tabs+'</nav><div class="scrollThread" aria-hidden="true"><i id="spool"></i></div>'+
- '<div id="mapDock">'+(firstVisit?'<div id="welcome" role="status"><strong>Плюша ждёт у Булочной</strong><span>Нажми «Играть», чтобы связать плед</span></div>':'')+tool('challengers','paw','Сложные','Сложные уровни')+
+ '<div id="mapDock"'+(firstSteps?' class="firstSteps"':'')+'>'+(firstVisit?'<div id="welcome" role="status"><strong>Плюша ждёт у Булочной</strong><span>Нажми «Играть», чтобы связать плед</span></div>':'')+(firstSteps?'':tool('challengers','paw','Сложные','Сложные уровни'))+
   '<button id="mapGo" class="'+(final?'plaid':'')+'" data-do="'+go+'"><canvas aria-hidden="true" id="nextHome"></canvas><span><strong>'+label+'</strong><small>'+subtitle+'</small></span></button>'+
- tool('quiet','rest','Отдых','Тихая минутка')+'</div>',true);
+ tool('quiet','rest','Отдых','Отдых · Тихая минутка')+'</div>',true);
  const ctx=prep(el('nextHome'),62,62,2.5);
  cat(ctx,levels[i].cat,31,32,24.6,{id:i,face:'smile',pawL:.66,tilt:-.11,scarf:scarf()&&i===favorite()});
  const hideChoices=e=>{if(!el('areas').hidden){e.stopImmediatePropagation();chooseArea(false)}};
@@ -1343,11 +1685,16 @@ function city(p=page){
 }
 
 let yardId=0;
+function storyPaused(n){
+ if(n===stageNo(game)&&!game.hard)return !game.end&&attemptStarted(game,queueSwap);
+ const [b,i]=Loom.pair(n),s=data.journeys[b]?.active;
+ return s?.stage===i&&attemptStarted(s)
+}
 function steps(h,dest,title=''){
  let html='<section class="stops">'+(title?'<h2>'+title+'</h2>':'')+'<div>';
  for(let num=h.first;num<=h.last;num++){
-  const done=Loom.won(data,...Loom.pair(num)),meet=Loom.meet.includes(num);
-  html+='<button data-do="hop'+num+'" aria-label="Уровень '+num+(meet?' · '+levels[Loom.helpers[num]].name:'')+(done?' · пройден':'')+'" '+(done?'class="stitched"':'')+(dest===num?' aria-current="step"':'')+(!canPlay(num)?' disabled':'')+(meet?' data-meet aria-description="Встреча с котёнком"':'')+'>'+num+'</button>'
+  const done=Loom.won(data,...Loom.pair(num)),meet=Loom.meet.includes(num),locked=!canPlay(num);
+  html+='<button data-do="hop'+num+'" aria-label="Уровень '+num+(meet?' · '+levels[Loom.helpers[num]].name:'')+(done?' · пройден':'')+'" '+(done?'class="stitched"':'')+(dest===num?' aria-current="step"':'')+(locked?' disabled':'')+(meet&&!done&&!locked?' data-meet aria-description="Встреча с котёнком"':'')+'>'+num+(done?Stitch('check'):locked?'<i class="sewnLock" aria-hidden="true"></i>':'')+'</button>'
  }
  return html+'</div></section>'
 }
@@ -1360,18 +1707,19 @@ function house(id=yardId){
  const grid=levels.slice(h.lo,h.hi+1).map((l,j)=>{
   const n=j+h.lo,won=data.album[n],lock=!won&&!canPlay(Loom.meet[n]);
   const status=won?data.medals[n]?'Золотая лапа':'Дома':'Уровень '+Loom.meet[n];
-  return '<button class="patch '+(!won&&!lock?'current':'')+'" data-do="room'+n+'" aria-label="'+l.name+' · '+Loom.rank(n).name+' · '+status+'" '+(lock?'disabled':'')+'><canvas id="l'+n+'"></canvas><b>'+l.name+'</b>'+Loom.tag(n)+'</button>'
+  return '<button class="patch '+(!won&&!lock?'current':'')+'" data-do="room'+n+'" aria-label="'+l.name+' · '+Loom.rank(n).name+' · '+status+'" '+(lock?'disabled':'')+'><canvas id="l'+n+'"></canvas><b>'+l.name+'</b>'+(won?Loom.tag(n):'<small>Уровень '+Loom.meet[n]+'</small>')+'</button>'
  }).join('');
  const pin=routePin(),done=completed(h)===h.last-h.first+1;
  const n=pin>=h.first&&pin<=h.last?pin:clamp(frontier(),h.first,h.last);
- const ongoing=n===stageNo(game)&&game.turn&&!game.end&&!game.hard;
+ const ongoing=storyPaused(n);
  const label=ongoing?'Продолжить':done?'Сыграть снова':'Играть';
- const tip=testing?'Тест · победы не сохраняются':!canPlay(h.first)?'Пройди уровень '+(h.first-1)+', чтобы открыть этот домик.':done?'Коснись котёнка, чтобы посмотреть его узор.':'Сердечком отмечена встреча с котёнком.';
+ const who=levels[Loom.helpers[n]].name;
+ const tip=testing?'Тест · победы не сохраняются':!canPlay(h.first)?'Пройди уровень '+(h.first-1)+', чтобы открыть этот домик.':done?'Коснись котёнка, чтобы посмотреть его узор.':who+' ждёт на уровне '+n+'.';
  show('house',title+'<div class="patches tenants" style="--cats:'+size+'">'+grid+'</div>'+
   '<p class="weft">'+tip+'</p>'+steps(h,canPlay(n)?n:-1)+
-  (canPlay(n)?action('hop'+n,label+' · '+n):action('advance','К уровню '+frontier()))+
+  (canPlay(n)?action('hop'+n,label+' · '+who+', '+n):action('advance','К уровню '+frontier()))+
   (done?action('challengers',Stitch('paw')+'Сложные уровни','minor'):'')+
-  '<div class="actions">'+flat('back','Карта')+flat('story','История')+flat('rarity','Редкость')+'</div>'+
+  '<div class="actions">'+flat('back','Карта')+flat('story','Мультфильмы')+flat('rarity','Редкость')+'</div>'+
   (h.last===Loom.ends[2]&&collected()?flat('keepsake','Общая открытка'):''));
  for(let i=h.lo;i<=h.hi;i++){
   const l=levels[i],a=prep(el('l'+i),104,86,2),won=data.album[i],lock=!won&&!canPlay(Loom.meet[i]),cur=!won&&!lock;
@@ -1393,33 +1741,58 @@ function house(id=yardId){
   txt(a,String(Loom.meet[i]),21,17,Loom.meet[i]>=100?10.5:13,milk)
  }
 }
-function quiet(i=favorite(),origin=mode,visit=false,resumeAt=0){
- if(data.album[i]){data.favorite=i;save()}
- quietCat=i;quietOrigin=origin;
+function visitOptions(i){
  const total=residents().length;
+ return {id:i,cat:levels[i].cat,name:levels[i].name,rows:data.album[i]?.rows||[],total,count:total,
+  night:total>=13,sea:total>=6,gold:!!data.medals[i],festive:decorated(i),special:scarf()&&i===favorite(),
+  aurora:aurora(),sound:data.sound&&data.mix.effects>0,reduced,canChange:total>1}
+}
+function chooseFavorite(i){
+ if(!data.album[i])return false;
+ data.favorite=i;save();return true
+}
+function quiet(i=favorite(),origin=mode,visit=false,resumeAt=0){
+ quietCat=i;quietOrigin=origin;
  show('quiet','<div id="quietRoot"></div>',true);
- Quiet.mount(el('quietRoot'),{id:i,cat:levels[i].cat,name:levels[i].name,rows:data.album[i]?.rows||[],total,count:total,night:total>=13,sea:total>=6,
-  gold:!!data.medals[i],festive:decorated(i),special:scarf()&&i===favorite(),aurora:aurora(),sound:data.sound&&data.mix.effects>0,reduced,canChange:total>1,
+ Quiet.mount(el('quietRoot'),{...visitOptions(i),
+  chosen:data.favorite===i,wearer:scarf()?levels[favorite()].name:'',
+  onFavorite:data.album[i]?()=>chooseFavorite(i):null,
   onMood:(music,breath,running)=>soundscape('rest',!music?0:running?.23:breath?.34:.41),
   musicEnabled:data.sound&&data.mix.music>0,
   onMusic:()=>{if(!data.mix.music){data.mix.music=.5;Sound.mix(data.mix.music,data.mix.effects)}enable(true)},
   prefs:{...data.quietPrefs,...(visit?{breath:false}:{})},resumeAt,onChange:(breath,time)=>{visitPet=!breath;heldTime=time;chooser('pet')},onExit:back,onSound:on=>{if(on&&!data.mix.effects){data.mix.effects=.72;Sound.mix(data.mix.music,data.mix.effects)}enable(on)},onPrefs:p=>{data.quietPrefs=p;save()}})
 }
+const foldedName=s=>s.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
 function chooser(kind){
- chooseFor=kind;const ids=residents();
+ chooseFor=kind;const ids=residents(),current=favorite(),forScarf=kind==='scarf';
  if(!ids.length)ids.push(0);
- let html=header(scarf()?'Голубой шарф будет у выбранного котёнка':'Тихая минутка','Выбери котёнка');
+ const pinned=!!data.album[data.favorite]||scarf()&&!!data.album[current];
+ let html=header(forScarf?'Шарф перейдёт к новому любимцу':'Тихая минутка',forScarf?'Кому отдать шарф?':'Выбери котёнка');
  if(ids.length<2)html+='<p>Новый друг появится после встречи. Следующая цель — '+milestone(frontier())+'.</p>';
+ if(pinned)html+='<button data-do="pick'+current+'" class="pickPinned"><canvas id="pick'+current+'" aria-hidden="true"></canvas><span>'+levels[current].name+'<small>'+(scarf()?'Твой любимец · голубой шарф':'Твой любимец')+'</small></span>'+Stitch('check')+'</button>';
+ if(ids.length>6)html+='<label class="pickSearch">'+Stitch('search')+'<input id="pickFilter" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Найти по имени" aria-label="Найти котёнка по имени"></label><p id="pickEmpty" role="status" hidden>Среди встреченных котят такого имени пока нет.</p>';
  for(const ch of chapters){
-  const row=ids.filter(i=>from(i)===ch);
+  const row=ids.filter(i=>from(i)===ch&&(!pinned||i!==current));
   if(!row.length)continue;
-  html+='<h2>'+chap(ch)+'</h2><div class="patches small">'+row.map(i=>'<button class="patch" aria-pressed="'+(i===favorite())+'" data-do="pick'+i+'"><canvas id="pick'+i+'"></canvas><b>'+levels[i].name+'</b></button>').join('')+'</div>';
+  html+='<section class="pickChapter"><h2>'+chap(ch)+'</h2><div class="patches small">'+row.map(i=>'<button class="patch" data-do="pick'+i+'"><canvas aria-hidden="true" id="pick'+i+'"></canvas><b>'+levels[i].name+'</b></button>').join('')+'</div></section>';
  }
  show('chooser',html);
  for(const i of ids){
-  const a=prep(el('pick'+i),92,60,1.8);
-  cat(a,levels[i].cat,46,31,26,{id:i,face:i===favorite()?'smile':'open'});
-  if(data.medals[i])star(a,70,43,9,honey,'#974d46')
+  const big=pinned&&i===current;
+  const a=prep(el('pick'+i),92,big?78:60,1.8);
+  cat(a,levels[i].cat,46,big?40:31,big?32:26,{id:i,face:big?'smile':'open',scarf:big&&scarf()});
+  if(data.medals[i])star(a,big?75:70,big?56:43,9,honey,'#974d46')
+ }
+ const search=el('pickFilter');
+ if(search){
+  const buttons=ids.map(i=>[el('pick'+i).parentNode,foldedName(levels[i].name)]);
+  const groups=[...paper.querySelectorAll('.pickChapter')];
+  search.oninput=()=>{
+   const q=foldedName(search.value);let count=0;
+   for(const [btn,name] of buttons){btn.hidden=!name.includes(q);if(!btn.hidden)count++}
+   for(const group of groups)group.hidden=!group.querySelector('button:not([hidden])');
+   el('pickEmpty').hidden=!!count
+  }
  }
 }
 const wordRows=n=>n===1?'ряд':n<5?'ряда':'рядов';
@@ -1447,17 +1820,17 @@ function trials(ch,origin=mode){
  const open=ids.find(i=>!data.medals[i])??ids.at(-1)??0;
  trialChapter=groups.includes(here)?here:from(open);
  const section=groups.indexOf(trialChapter),list=ids.filter(i=>from(i)===trialChapter);
- let html=header('','Сложные уровни')+pawTrack();
+ let html=header('','Сложные уровни');
  if(!ids.length){
   html+='<p>Сначала свяжи первый плед. У каждого спасённого котёнка откроется свой сложный уровень.</p>'+action('continue','К первому пледу');
  }else{
-  html+='<p class="how">За первую победу на сложном уровне каждого котёнка ты получишь золотую лапу. Обычная партия сохранится.</p>';
-  if(inSnow(day)&&!scarf())html+='<button class="snowline" data-do="allprizes">'+Stitch('scarf')+'Шарф · ещё '+(3-count(data.snow))+(count(data.snow)===2?' победа':' победы')+' до 31 декабря'+Stitch('arrow')+'</button>';
+  html+='<p class="how">За первую победу каждого котёнка — золотая лапа. Обычная партия сохранится.</p>';
+  if(inSnow(day)&&!scarf())html+='<button class="snowline" data-do="allprizes">'+Stitch('scarf')+'Шарф · разные котята '+count(data.snow)+'/3'+Stitch('arrow')+'</button>';
   const switcher=(side,index)=>'<button data-do="chHard'+(groups[index]??trialChapter)+'" aria-label="'+(side==='prev'?'Предыдущая глава':'Следующая глава')+'" '+(groups[index]==null?'disabled':'')+'>'+Stitch(side)+'</button>';
   html+='<div class="selectCh">'+(groups.length>1?switcher('prev',section-1)+'<span><select id="trialChapter" aria-label="Глава">'+groups.map(x=>'<option value="'+x+'" '+(x===trialChapter?'selected':'')+'>'+chap(x)+'</option>').join('')+'</select>'+Stitch('down')+'</span>'+switcher('arrow',section+1):chap(trialChapter))+'</div>';
   for(const i of list){
    const {goal,bonuses,resumed}=trialInfo(i,day);
-   html+='<button class="trialrow" data-do="hardplay'+i+'"><canvas id="challenger'+i+'"></canvas><span><b>'+levels[i].name+'</b><small>'+goal+'</small><small class="gain">'+bonuses+'</small></span><strong>'+(resumed?'Доиграть':'Играть')+Stitch('arrow')+'</strong></button>'
+   html+='<button class="trialrow" data-do="hardplay'+i+'"><canvas id="challenger'+i+'"></canvas><span><b>'+levels[i].name+'</b><small>'+goal+'</small>'+(data.medals[i]?'<small class="gain">Лапа получена</small>':'')+'</span><strong>'+(resumed?'Доиграть':'Играть')+Stitch('arrow')+'</strong></button>'
   }
   html+='<p class="how">'+(decorated(trialChapter)?'Гирлянда в этой главе уже горит.':'Гирлянда за три лапы в этой главе · '+chapterPaws(trialChapter)+'/3')+'</p>'
  }
@@ -1471,25 +1844,37 @@ function rewards(origin=mode){
  const ledger=(title,progress,text,cta='')=>'<section class="prize"><h2>'+title+'<em>'+progress+'</em></h2><p>'+text+'</p>'+cta+'</section>';
  let html=header('Город у моря','Награды');
  html+=ledger('Плед города',Loom.sum(data)+'/360',Loom.sum(data)===Loom.end?'Все котята дома. Твой плед готов!':'За каждый сюжетный уровень в плед ложится стежок. Следующая встреча — '+milestone(frontier())+'.',flat('shelf','Посмотреть плед')+flat('rarity','Редкость'))+
-  ledger('Приключения',Loom.extra(data)+'/640','Личные истории, мастерская, времена года и тайны города. Играй в своём темпе.',flat('extra0','К приключениям'))+pawTrack()+ledger('Золотые лапы',gold+'/100','За первую победу на сложном уровне котёнок получает золотую лапу и звезду на плед.'+(id<0?' Сначала свяжи первый плед.':''),id>=0?action('challengers',Stitch('paw')+'Сложные уровни'):'');
- html+=ledger('Гость дня',count(data.stars)+(aurora()?' ★':'/7'),(today?'Звезда за сегодня уже твоя. ':id<0?'Здесь будет ждать первый спасённый котёнок. ':'Выиграй на сложном уровне в домике гостя. ')+(aurora()?'В «Тихой минутке» видно северное сияние.':'За семь разных дней откроется северное сияние. Можно с перерывами.'),id>=0&&!today?action('guest','<canvas id="visitor" aria-hidden="true"></canvas>В гости · '+levels[id].name,'minor'):'');
+  ledger('Приключения',Loom.extra(data)+'/640','Личные истории, вышивки, времена года и тайны города. Играй в своём темпе.',flat('extra0','К приключениям'))+pawTrack()+ledger('Золотые лапы',gold+'/100','За первую победу на сложном уровне котёнок получает золотую лапу и звезду на плед.'+(id<0?' Сначала свяжи первый плед.':''),id>=0?action('challengers',Stitch('paw')+'Сложные уровни'):'');
+ const todayPrize=ledger('Гость дня',count(data.stars)+(aurora()?' ★':'/7'),(today?'Звезда за сегодня уже твоя. ':id<0?'Здесь будет ждать первый спасённый котёнок. ':'Выиграй на сложном уровне в домике гостя. ')+(aurora()?'В «Тихой минутке» видно северное сияние.':'За семь разных дней откроется северное сияние. Можно с перерывами.'),id>=0&&!today?action('guest','<canvas id="visitor" aria-hidden="true"></canvas>В гости · '+levels[id].name,'minor'):'');
  if(inSnow(day)||scarf())html+=ledger('Первый снег',scarf()?'Шарф твой':count(data.snow)+'/3',scarf()?'Голубой шарф остаётся у тебя. В «Тихой минутке» выбери, кто его наденет.':'14–31 декабря 2026 года. Выиграй на сложном уровне у трёх разных котят и получи голубой шарф навсегда.',scarf()?flat('scarf','Выбрать котёнка'):'');
  if(id>=0)html+=ledger('Гирлянды',chapters.filter(decorated).length+'/12','Заработай три лапы в одной главе. На здании и у котят на окнах зажгутся звёзды.');
  html+=ledger('Общий плед',residents().length+'/100','Собери всех котят на одном пледе. За 100 лап получишь золотую версию.',(allHome()?action('grand','Общий плед','minor'):'')+(collected()?flat('keepsake','Открытка · Гавань'):''));
+ const marker=html.indexOf('<section');
+ html=html.slice(0,marker)+todayPrize+html.slice(marker);
  show('rewards',html+flat('city','В город'));
  if(el('visitor'))cat(prep(el('visitor'),48,42,2),levels[id].cat,24,21,17,{id,face:'smile',pawL:.6,tilt:-.14})
 }
 function viewCat(i,origin=mode){
  if(!data.album[i])return;
  viewed=i;viewOrigin=origin;
- const l=levels[i],item=data.album[i];
+ const l=levels[i],s=Soul.get(i),meet=Loom.meet[i],extra=361+i*3;
  const {goal,bonuses,resumed}=trialInfo(i);
- show('albumItem',header(houseName(Loom.meet[i])+' · Уровень '+Loom.meet[i],l.name)+'<button data-do="rarity">'+Loom.tag(i)+'</button><div class="sampler">'+Loom.strip(data,i)+'</div>'+'<canvas id="reward"></canvas><div class="stitchBio"><p>'+Tales.bios[i]+'</p><details><summary>Как мы встретились</summary><p>'+Tales.beats[i]+'</p><small>Где погладить · '+Soul.get(i).hint+'</small></details></div>'+
-   Adventures.badge(data,361+i*3)+action('extra'+(361+i*3),'Личная история · '+Loom.count(data,361+i*3,363+i*3)+'/3','minor')+
-  '<div class="trial"><b>Сложный · '+goal+'</b><small>'+bonuses+'</small>'+
- action('hard',Stitch('paw')+(resumed?'Продолжить на сложном':'Сыграть на сложном'))+'</div>'+
- '<div class="actions">'+action('post',Stitch('album')+'Открытка','minor')+action('quiet',Stitch('paw')+'Погладить','minor')+'</div>'+(canPlay(Loom.meet[i])?flat('redo','Повторить встречу · '+Loom.meet[i]):flat('shelf','Перейти к узорам')));
- room(prep(el('reward'),336,213),l.cat,item.rows,336,213,i)
+ const gesture={left:'Почесать за левым ушком',right:'Почесать за правым ушком',nose:'Коснуться носика',
+  head:'Погладить по макушке',chin:'Почесать под подбородком',cheek:'Погладить по щёчке'}[s.spot];
+ const row=(icon,title)=>Stitch(icon)+'<span>'+title+'</span>'+Stitch('arrow');
+ const link=(id,icon,title)=>'<button data-do="'+id+'" class="catLine">'+row(icon,title)+'</button>';
+ const story=i===0?'Спросонья подставляет щёчку даже уголку книжки.':s.bio;
+ show('albumItem',header(houseName(meet)+' · Уровень '+meet,l.name)+
+  '<button class="catPortrait" data-do="quiet" aria-label="В гости к котёнку"><canvas id="catPortrait" aria-hidden="true"></canvas></button>'+
+  '<details class="catBio"><summary>'+story+Stitch('down')+'</summary><p>'+Tales.bios[i]+'</p><p><b>Как мы встретились</b><br>'+Tales.beats[i]+'</p></details>'+
+  action('quiet',Stitch('paw')+gesture)+
+  link('extra'+extra,'cat','Личная история · '+Loom.count(data,extra,extra+2)+'/3')+Adventures.badge(data,extra)+
+  '<details class="catExtras"><summary class="catLine">'+row('album','Плед и открытка')+'</summary>'+
+   '<div class="sampler">'+Loom.strip(data,i)+'</div><button data-do="rarity">'+Loom.tag(i)+'</button>'+action('post',Stitch('album')+'Открытка','minor')+'</details>'+
+  (canPlay(meet)?link('redo','undo','Повторить встречу · '+meet):link('shelf','undo','Перейти к узорам'))+
+  '<details class="catExtras"'+(resumed?' open':'')+'><summary class="catLine">'+row('paw',resumed?'Продолжить испытание':'Сложный уровень')+'</summary>'+
+   '<div class="trial"><b>'+goal+'</b><small>'+bonuses+'</small>'+action('hard',Stitch('paw')+(resumed?'Продолжить на сложном':'Сыграть на сложном'),'minor')+'</div></details>');
+ restScene=Quiet.portrait(prep(el('catPortrait'),336,264),visitOptions(i))
 }
 // A short observation from the kitten's own story between two arrivals.
 // Open with a familiar friend, then let the stitch reveal a habit.
@@ -1518,6 +1903,9 @@ function interlude(i,n,made){
 function lossHint(g){
  const l=g.level;
  if(l.moon)return 'Оставь центр свободным. В прыжке ищи пару для котёнка побольше.';
+ if(l.beacon&&g.lightCount<l.lamps.length&&g.star===undefined)
+  return lightKind(l)==='lamp'?'Задень тёмный фонарь красной нитью и отпусти.':lessons[lightKind(l)];
+ if(g.star!==undefined&&(!l.beacon||g.lightCount>=l.lamps.length))return lessons[starKind(l)];
  if(g.end==='full')return 'Попробуй сначала соединить пару у верхнего края. Остальные скатятся пониже.';
  if(l.tip&&(g.star!==undefined||l.beacon&&g.lightCount<l.lamps.length||l.gates&&g.pins.length))return l.tip.split('. ').slice(0,2).join('. ').replace(/\.?$/,'.');
  if(l.beacon&&g.lightCount<l.lamps.length)return lessons[lightKind(l)];
@@ -1533,15 +1921,16 @@ function result(){
  const pair=(a,b)=>'<div class="actions">'+a+b+'</div>';
  const town=flat('city',Stitch('city')+'В город');
  const o={i,win,hard,level:l,rows:currentRows(),turns:g.turn,chain:g.maxChain,reduced,
-  onPet:()=>{unlockSound();purr(i)},rank:meet&&win?rank.name:'',rankColor:rank.color,
+  onPet:()=>{unlockSound();purr(i)},rank:meet&&win&&n>1?rank.name:'',rankColor:rank.color,
   kicker:hard?'Сложный · '+l.name:side(g)?Adventures.title(n,testing?null:data):'Уровень '+n+' · '+l.name,
   stats:'',body:'',actions:''};
  if(!win){
   const full=g.end==='full',left=Math.max(0,l.rows-g.rows.length);
   o.title=['Давай ещё лапку?','Попробуем вместе?','Обнимемся?'][n%3];
+  if(l.beacon&&g.star===undefined&&lightKind(l)==='lamp'&&l.lamps.length-g.lightCount===1)o.title='Ещё один фонарь';
   o.body=lossHint(g);
   o.stats=full?'Корзинка полна':!l.moon&&left===1?'Ходы закончились · Остался один ряд':'Ходы закончились';
-  o.actions=action(hard?'hardRetry':'restart','Ещё попытка')+(hard?action('leave','К обычной игре','minor'):undoButton())+pair(flat('quiet','Передохнуть'),town)
+  o.actions=goalChips(g)+action(hard?'hardRetry':'restart','Ещё попытка')+(hard?action('leave','К обычной игре','minor'):undoButton())+pair(flat('quiet','Передохнуть'),town)
  }else if(hard){
   o.title='Лапки вверх!';
   o.body=award;o.stats='Золотые лапы · '+paws()+' из 100';
@@ -1552,15 +1941,15 @@ function result(){
   o.title=fresh&&all===640?'Все приключения!':fresh&&badge?'Новая нашивка!':l.name+' рядом!';
   o.body=Adventures.after(n,testing?null:data);
   o.stats='Приключения · '+all+' из 640';
-  o.actions=badge+(next&&canPlay(next)?action('hop'+next,'Дальше'):'')+
-   action('extra'+n,'К приключениям',next?'minor':'')+
+  o.actions=badge+(next&&canPlay(next)?action('hop'+next,'Дальше · '+Adventures.title(next,testing?null:data)):'')+
+   action('extra'+(all===640?0:n),'К приключениям',next?'minor':'')+
    pair(finish?flat('shelf','Мой плед'):flat('advance','К сюжету'),town)
  }else{
   const next=frontier(),first=meet&&claimed&&fresh,visit=meet&&fresh&&!claimed;
   const homeDone=meet&&fresh&&lane(theme(i)).find(h=>h.last===n&&completed(h)===h.last-h.first+1);
   const tally=Loom.tally(data,i),size=Loom.plots[i].length,made=tally===size;
   const gap=Loom.meet[nextMeeting(next)]-next+1;
-  const nextName=levels[nextMeeting(next)].name;
+  const nextName=levels[nextMeeting(next)]?.name||'';
   const nearby=gap===1?'Дальше — '+nextName:nextName+' · ещё '+gap+' '+(gap<5?'победы':'побед');
   const moment=meet?'':interlude(i,n,made);
   o.title=finish&&fresh?'Все сто дома!':first?l.name+' дома!':visit?l.name+' в гостях!':!fresh?'Как уютно!':made?'Узор готов!':g.maxChain>=3?'Вот это цепочка!':['Мягче облачка!','Ещё один стежок!','Мур-р-р, тепло!','Лапки в тепле!'][n%4];
@@ -1572,16 +1961,62 @@ function result(){
   else if(first&&rank.index===3)o.stats='У дома зажглись светлячки · '+residents().length+'/100';
   else if(first&&rank.index===2)o.stats='На крыше зажглась звезда · '+residents().length+'/100';
   const going=homeDone&&!finish&&next===n+1;
-  const forward=testing?action('shelf','Тест · К уровням'):finish?action('cloth','Мой плед · 360 стежков'):action('advance',going?Stitch('city')+houseName(next)+' · '+next:'Дальше · Уровень '+next);
-  const more=meet&&data.album[i]?action('trial',Stitch('paw')+(data.medals[i]?'Сложный · Лапа получена':'Сложный · За золотую лапу'),'minor'):flat('shelf',Stitch('album')+'Мой плед');
-  o.actions=(fresh&&!meet?Loom.strip(data,i,true):'')+forward+(meet?more:'')+pair(flat('post',Stitch('album')+'Открытка'),town)+
-   (!meet&&!testing?(made&&data.album[i]?flat('extra'+(361+i*3),'Личная история · '+l.name):more):'')+
-   (data.album[i]&&!claimed?flat('keep','Заменить плед в домике'):'')+(allHome()&&finish?flat('grand','Общая открытка со всеми котятами'):'')
+  const nextCat=levels[Loom.helpers[next]],nextLevel=nextCat?.name||'В город';
+  const unlock=fresh&&({48:['extra661','Открылись вышивки'],144:['seasons','Открылись времена года'],246:['extra901','Открылись тайны города']})[total];
+  if(first&&n===1){
+   const gifts=g.rows.filter(row=>row.bonus).length,regular=g.rows.length-gifts;
+   if(regular&&gifts)o.body=regular+' '+wordRows(regular)+' за прыжок · ещё '+gifts+' за совпадение.';
+   else if(regular)o.body='Плюша укуталась в плед. Каждый прыжок добавил ряд.';
+  }
+  if(fresh&&!meet&&!finish)o.stats='Узор · '+tally+' из '+size;
+  if(!fresh)o.stats='За эту партию · '+g.turn+' '+wordMoves(g.turn);
+  const nextLabel=(next===Loom.meet[Loom.helpers[next]]?'Дальше · ':'Снова · ')+nextLevel+' · '+next;
+  const forward=testing?action('shelf','Тест · К уровням'):finish?action('souvenirs','Выбрать открытку'):action('advance',nextLabel);
+  const more=meet&&data.album[i]&&n!==1?flat('trial',Stitch('paw')+'Сложный уровень'):'';
+  const tip=!finish&&fresh&&nextName&&gap>1&&nextName!==nextLevel?'<small class="nextMeet">'+nextName+' ждёт на уровне '+(next+gap-1)+'</small>':'';
+  const changePattern=!!data.album[i]&&(!claimed||replacedPattern);
+  o.actions=forward+(unlock?action(unlock[0],unlock[1],'minor'):tip)+
+   (finish?town:pair(flat('post',Stitch('album')+'Открытка'),town))+
+   (changePattern?flat('patterns',replacedPattern?'Новый плед в домике · Вернуть прежний':'Сравнить пледы'):'')+
+   (!fresh&&!finish?more:'')+
+   (!testing&&made&&!meet&&!finish&&data.album[i]?flat('extra'+(361+i*3),'Личная история · '+l.name):'');
+  if(finish&&!testing&&fresh){
+   show('result','<section class="homeAtLast">'+header('Тебе тут оставили место.','Все сто дома!')+
+    '<div>'+action('souvenirs','Выбрать открытку')+town+'</div></section>',true);
+   return
+  }
  }
  show(hard?'hardWin':'result',Encore.html(o),true);
  Encore.mount(el('encoreCat'),o)
 }
 
+// Only the player's explicit choice updates the pattern. Keep the old rows
+// in this result session, never in a new save slot or a second profile.
+function patterns(){
+ const i=hero(game),item=data.album[i];
+ if(game.end!=='win'||game.hard||side(game)||!item||claimed&&!replacedPattern)return;
+ show('patterns',header('Какой оставить в домике?',levels[i].name+' · Пледы')+
+  '<div class="patternChoice"><figure><canvas id="homePattern"></canvas><figcaption>Сейчас в домике</figcaption></figure>'+
+  '<figure><canvas id="roundPattern"></canvas><figcaption>'+(replacedPattern?'Прежний плед':'Из этой партии')+'</figcaption></figure></div>'+
+  action('back','Оставить как есть')+flat('keep',replacedPattern?'Вернуть прежний плед':'Заменить новым'));
+ if(typeof Soul!=='undefined'){
+  room(prep(el('homePattern'),336,213),levels[i].cat,item.rows,336,213,i);
+  room(prep(el('roundPattern'),336,213),levels[i].cat,replacedPattern||currentRows(),336,213,i)
+ }
+}
+function switchPattern(){
+ if(mode!=='patterns'||game.end!=='win')return;
+ const item=data.album[hero(game)];if(!item)return;
+ if(replacedPattern){item.rows=replacedPattern;replacedPattern=null;claimed=false}
+ else{replacedPattern=item.rows;item.rows=record().rows;claimed=true}
+ save();result()
+}
+function souvenirs(){
+ if(Loom.sum(data)!==Loom.end)return;
+ show('souvenirs',header('Все сто дома','Выбрать открытку')+
+  action('post','Плед из этой партии')+action('cloth','Плед города · 360 стежков','minor')+
+  (allHome()?action('grand','Все котята вместе','minor'):'')+flat('shelf','К уровням')+flat('city','В город'))
+}
 function offer(card,filename,title,alt,single=false){
  show(single?'post':'keepsake',title+'<img id="post" width="'+card.width+'" height="'+card.height+'" alt="'+alt+'">'+
   '<button class="action" disabled id="saveCard">Готовим открытку…</button>'+
@@ -1606,35 +2041,78 @@ function keepsake(){
 }
 function postcard(){
  postOrigin=mode;
- if(mode==='result')viewed=hero(game);
- const l=levels[viewed],rows=mode==='result'?currentRows():data.album[viewed].rows;
+ const resultCard=mode==='result'||mode==='souvenirs';
+ if(resultCard)viewed=hero(game);
+ const l=levels[viewed],rows=resultCard?currentRows():data.album[viewed].rows;
  const card=document.createElement('canvas'),p=prep(card,360,450,3);
  box(p,0,0,360,450,0,grad(p,0,450,'#0c2e40','#28596b','#102e40'));
  for(let i=0;i<28;i++)glint(p,(i*151+17)%360,10+(i*37)%418,3+i%5,'#ffe49599');
  p.save();p.translate(58,17);Atelier.word(p);p.restore();
- const h=atLevel(mode==='result'&&!side(game)?stageNo(game):Loom.meet[viewed]);
- txt(p,(mode==='result'?(side(game)?Adventures.title(stageNo(game),testing?null:data):h.name+'   ·   Уровень '+stageNo(game)):neighborhood(h)+'   ·   '+h.name),180,87,16,honey);
+ const h=atLevel(resultCard&&!side(game)?stageNo(game):Loom.meet[viewed]);
+ txt(p,(resultCard?(side(game)?Adventures.title(stageNo(game),testing?null:data):h.name+'   ·   Уровень '+stageNo(game)):neighborhood(h)+'   ·   '+h.name),180,87,16,honey);
  p.save();p.translate(14,111);room(p,l.cat,rows,332,211,viewed);p.restore();
  txt(p,l.name,180,359,32,honey,'#183443',4);
  txt(p,'Спокойной ночи',180,402,18,milk);
  offer(card,'klubkom-'+(viewed+1)+'.png',header('Плед из твоей партии','Открытка'),l.name+' под твоим пледом',true)
 }
 let pendingBook=null,bookPage=0,shelfOrigin='',shelfY=0,extraPage=0,extraFrom='';
+let extraY=0,seasonFrom=0,chaptersOpen=false;
 function extra(n=0){
- if(!Number.isInteger(n)||n!==0&&(n<361||n>1000))return;
- if(mode!=='adventures'&&mode!=='replaceRun')extraFrom=mode;
- if(mode==='shelf')shelfY=paper.scrollTop;
+ if(!Number.isInteger(n)||n!==0&&n!==-1&&(n<361||n>1000))return;
+ if(mode!=='adventures'&&mode!=='replaceRun'){
+  extraFrom=mode;extraY=0;
+  if(mode==='city'){shelfOrigin='city';shelfY=0;chaptersOpen=false}
+ }
+ if(mode==='shelf'){shelfY=paper.scrollTop;chaptersOpen=!!el('chapters').open}
+ if(mode==='adventures'&&!extraPage)extraY=paper.scrollTop;
+ const seasons=n===-1;
+ seasonFrom=seasons&&mode==='adventures'&&extraPage>=781&&extraPage<=900?extraPage:0;
  extraPage=n;
- const section=Adventures.page(data,n,testing);
+ const door=adventureDoors.find(s=>seasons?s.from===781:n>=s.from&&n<=s.to);
+ if(door&&Loom.sum(data)>=door.gate)markVisit(door);
+ const section=seasons?Adventures.seasonsPage(data,testing):Adventures.page(data,n,testing,discoveries().map(d=>d.from));
  const paused=n===0?Object.entries(data.journeys).flatMap(([b,j])=>{
   if(!attemptStarted(j.side))return [];
   const pos=Loom.number(+b,j.side.stage);
   return [flat('hop'+pos,'Продолжить · '+Adventures.title(pos,testing?null:data))];
  }).join(''):'';
- show('adventures',header(section.sub,section.title)+paused+section.html+(n?flat('extra0','Все приключения'):flat('shelf','К сюжету')))
+ show('adventures',header(section.sub,section.title)+paused+section.html+(n?flat('extra0','Все приключения'):flat('shelf','Уровни')));
+ if(!n)paper.scrollTop=extraY;
+ if(section.finished&&el('lastPatch')?.isConnected){
+  const i=data.album[99]?99:favorite();
+  room(prep(el('lastPatch'),336,213),levels[i].cat,data.album[i]?.rows||[],336,213,i)
+ }
+ if(section.portrait!=null&&el('advFace')?.isConnected){
+  const i=section.portrait;
+  cat(prep(el('advFace'),96,96),levels[i].cat,48,49,41,{id:i,face:'smile'})
+ }
+ if(el('advIndex')?.isConnected)mountStoryIndex()
+}
+function mountStoryIndex(){
+ const panel=el('advIndex'),search=el('advSearch'),empty=el('advEmpty');
+ const entries=Array.from(panel.querySelectorAll('[data-resident]'));
+ const normalize=v=>v.toLowerCase().replaceAll('ё','е').trim();
+ const refresh=()=>{
+  if(!panel.open)return;
+  const query=normalize(search?.value||'');
+  let found=0;
+  for(const row of entries){
+   row.hidden=!!query&&!normalize(row.textContent).includes(query);
+   if(row.hidden)continue;
+   found++;
+   const icon=row.querySelector('canvas');
+   if(icon&&!icon.dataset.ready){
+    const id=+row.dataset.resident;
+    cat(prep(icon,46,46),levels[id].cat,23,24,19,{id,small:true});icon.dataset.ready='yes'
+   }
+  }
+  empty.hidden=!!found
+ };
+ panel.ontoggle=refresh;
+ if(search)search.oninput=refresh
 }
 function shelf(origin=mode){
- if(!['volume','rankGuide','shelf','adventures','replaceRun'].includes(origin)){shelfOrigin=origin;shelfY=0}
+ if(!['volume','rankGuide','shelf','adventures','replaceRun'].includes(origin)){shelfOrigin=origin;shelfY=0;chaptersOpen=false}
  const total=Loom.sum(data),head=Loom.focus(data),dest=frontier(),done=total===Loom.end;
  const rows=names.map((name,b)=>{
   const lo=(Loom.ends[b-1]||0)+1,hi=Loom.ends[b],size=hi-lo+1;
@@ -1643,27 +2121,38 @@ function shelf(origin=mode){
    '<span class="binding">'+(b+1)+'</span><span><b>'+name+'</b><small>'+districts[Math.floor(b/3)]+' · '+lo+'–'+hi+'</small></span>'+
    '<span class="pageNum">'+(open?n===size?Stitch('check'):n+' / '+size:'После '+(lo-1))+'</span>'+(open?Stitch('arrow'):'')+'</button>'
  }).join('');
- show('shelf',header('Сюжет · '+total+' из 360','Плед города')+
+ const news=discoveries(),door=news[0];
+ const zone=[48,144,246].indexOf(dest-1);
+ const main=storyPaused(dest)?'Продолжить':dest===1?'Начать':'Дальше';
+ show('shelf',header('Плед города · '+total+' из 360','Уровни')+
   (testing?'<p class="testNotice">Тестирование · прогресс не сохраняется</p>':'')+
   (previousSide&&!testing?'<p class="weft" role="status">Все прежние победы сохранены. В сюжете — '+(previousWins-previousSide)+', в приключениях — '+previousSide+'.</p>':'')+
-  '<canvas id="quilt" aria-label="Плед из пройденных сюжетных уровней"></canvas>'+
+  '<div class="clothView"><canvas id="quilt" aria-label="Плед из пройденных сюжетных уровней"></canvas></div>'+
+  (zone>=0?'<b class="zoneDone">'+['Гавань пройдена','Холмы пройдены','Центр пройден'][zone]+'</b>':'')+
   '<p class="weft">'+(done?'Все сто котят дома. Можно заглянуть к каждому в гости.':'Следующая встреча — '+milestone(dest)+'.')+'</p>'+
-  (done?action('cloth','Открытка с пледом'):action('advance','Продолжить · '+dest+' · '+names[head]))+
-  action('extra0','Приключения · '+Loom.extra(data)+'/640','minor')+
-  '<div class="actions">'+flat('story',Stitch('album')+'Мультфильмы')+flat('rarity','Редкость')+'</div>'+
-  (testing?flat('endTest','Вернуть обычную игру'):'')+'<div class="volumes">'+rows+'</div>');
- Loom.cloth(prep(el('quilt'),320,200,2.5),data);
- paper.scrollTop=shelfY;
+  (done?action('cloth','Открытка с пледом'):action('advance',main+' · '+dest+' · '+names[head]))+
+  (door?action(openDoor(door),Stitch(door.art)+'Открыты '+door.title.toLowerCase(),'minor'):action('extra0','Приключения · '+Loom.extra(data)+'/640','minor'))+
+  '<div class="actions">'+(door?flat('extra0','Приключения'):'')+flat('story','Мультфильмы')+'</div>'+flat('rarity','Редкость')+
+  (testing?flat('endTest','Вернуть обычную игру'):'')+'<details id="chapters" class="volumes"'+(chaptersOpen||testing?' open':'')+'><summary>Главы сюжета</summary>'+rows+'</details>');
+ el('chapters').ontoggle=e=>{if(e.target.isConnected)chaptersOpen=e.target.open};
+ const canvas=el('quilt'),ctx=prep(canvas,320,200,2.5);
+ Loom.cloth(ctx,data);
+ if(stitchLevel&&Loom.has(data,stitchLevel)&&!reduced&&canvas.isConnected){
+  const mask=document.createElement('canvas');
+  mask.className='latestStitch';mask.setAttribute('aria-hidden','true');canvas.after(mask);
+  Loom.glow(prep(mask,320,200,2.5),stitchLevel)
+ }
+ stitchLevel=0;paper.scrollTop=shelfY;
 }
 function volume(b){
  if(!Number.isInteger(b)||b<0||b>=names.length||!testing&&!Loom.open(data,b))return;
- if(mode==='shelf')shelfY=paper.scrollTop;
+ if(mode==='shelf'){shelfY=paper.scrollTop;chaptersOpen=!!el('chapters').open}
  bookPage=b;
  const lo=(Loom.ends[b-1]||0)+1,hi=Loom.ends[b],total=Loom.count(data,lo,hi);
  const dest=total===hi-lo+1?lo:clamp(frontier(),lo,hi);
  let html=header(districts[Math.floor(b/3)]+' · '+total+' из '+(hi-lo+1),names[b]);
  html+='<div class="sampler">Встреча · '+milestone(dest)+' '+Loom.tag(nextMeeting(dest))+'</div>';
- if(canPlay(dest))html+=action('hop'+dest,(Loom.has(data,dest)?'Повторить':'Играть')+' · '+dest+' · '+levels[Loom.helpers[dest]].name);
+ if(canPlay(dest))html+=action('hop'+dest,(storyPaused(dest)?'Продолжить':Loom.has(data,dest)?'Сыграть снова':'Играть')+' · '+dest+' · '+levels[Loom.helpers[dest]].name);
  html+='<p class="weft">Сердечко отмечает встречу с котёнком.</p>';
  for(const h of lane(b))html+=steps(h,dest,h.name+' · '+h.first+'–'+h.last);
  if(b<11&&(testing||Loom.open(data,b+1)))html+=action('volume'+(b+1),names[b+1]+' '+Stitch('arrow'),'minor');
@@ -1674,9 +2163,9 @@ function rankGuide(){
  const home=residents();
  const entries=Loom.tiers.map(t=>{
   const ids=levels.map((_,i)=>i).filter(i=>Loom.rank(i)===t);
-  return '<div class="tierLine">'+Loom.tag(ids[0])+'<b>'+ids.filter(i=>home.includes(i)).length+' из '+ids.length+'</b><p>'+t.hint+'</p></div>'
+  return '<div class="tierLine">'+Loom.tag(ids[0])+'<b>'+ids.filter(i=>home.includes(i)).length+' из '+ids.length+'</b><details><summary>Об этой нити</summary><p>'+t.hint+'</p></details></div>'
  }).join('');
- show('rankGuide',header('Котята · '+home.length+' из 100','Редкость')+'<p class="weft">Сто котят в двенадцати локациях. У каждого есть свой уровень встречи. После победы котёнок поселится в городе.</p>'+entries+action('back','Понятно'))
+ show('rankGuide',header('Котята · '+home.length+' из 100','Редкость')+entries+action('back','Понятно'))
 }
 let rankOrigin='';
 function clothCard(){
@@ -1742,12 +2231,22 @@ paper.addEventListener('click',e=>{
  if(v.startsWith('yard')){house(+v.slice(4));return}
  if(v.startsWith('hop')){playNumber(+v.slice(3));return}
  if(v.startsWith('room')){const i=+v.slice(4);if(data.album[i])viewCat(i);else playNumber(Loom.meet[i]);return}
- if(v.startsWith('pick')){const i=+v.slice(4);quiet(i,quietOrigin,chooseFor==='scarf'||visitPet,chooseFor==='scarf'?0:heldTime);return}
+ if(v.startsWith('pick')){
+  const i=+v.slice(4),give=chooseFor==='scarf';
+  if(give&&!chooseFavorite(i))return;
+  quiet(i,quietOrigin,give||visitPet,give?0:heldTime);return
+ }
  const acts={
-  shelf,cloth:clothCard,rarity:rankGuide,
+  shelf,seasons:()=>extra(-1),cloth:clothCard,rarity:rankGuide,
   pocket:()=>openPocket(),resetProgress:()=>openPocket(true),story,world:readWorld,
   beginTest,endTest:()=>{if(testing)location.reload()},forgetTest:releasePermit,
-  grand,keepsake,keep:()=>{const i=hero(game),old=data.album[i];if(!old)return;old.rows=record().rows;claimed=true;save();result()},
+  grand,keepsake,keep:switchPattern,patterns,souvenirs,
+  targetMode:()=>{if(mode==='help')setAim(!targetMode)},
+  petGift:()=>{if(mode==='help'&&canPetGift()){
+   const a=game.list[0];if(!a)return;
+   Life.trigger(a,'love');purr();scatter(a.x,a.y,7,a.k);petGift(a);close()
+  }},
+  loopGift:()=>{if(mode==='help'&&canLoopGift()){loopFor=loopFor===game.link?null:game.link;close()}},
   rehearse:()=>{Guide.repeat(game);close()},help,back,close,post:postcard,undo,rewards,
   quiet:()=>quiet(mode==='albumItem'?viewed:favorite(),mode,mode==='albumItem'),city:()=>city(['pause','hardWin','result'].includes(mode)?area(destination()):page),
   continue:continueRun,leave:()=>{leaveHard();close()},
@@ -1756,8 +2255,8 @@ paper.addEventListener('click',e=>{
   allprizes:()=>trialFrom==='rewards'?rewards(previousRewards):rewards('trials'),
   guest:()=>viewCat(guest(),'rewards'),trial:()=>hardStart(hero(game)),
   hard:()=>hardStart(viewed),hardRetry:()=>hardStart(game.stage,true),
-  sound:soundMenu,toggleSound:()=>{enable(!data.sound);if(data.sound)Sound.test()},
-  voice:previewPurr,checkSound:()=>{enable(true);Sound.test()},
+  sound:soundMenu,toggleSound:()=>enable(!data.sound),
+  voice:()=>listenOnce(true),checkSound:()=>listenOnce(false),
   retry,redo:()=>playNumber(Loom.meet[viewed]),restart:()=>playNumber(stageNo(game),true),
   advance:()=>Loom.sum(data)===Loom.end?shelf():playNumber(frontier()),switchRun:()=>playNumber(pendingBook,true)
  };

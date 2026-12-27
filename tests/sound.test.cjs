@@ -211,3 +211,50 @@ test('HTML and offline cache select the same new script and unchanged MP3 URLs',
   for(const key of ['sea','purr','purr1','purr2','starlight','starlight1','starlight2'])
     assert.ok(sw.includes('"audio/'+key+'.mp3?v=14"'));
 });
+
+// Both samples are temporary. Neither button can turn a muted game back on.
+test('muted purr audition uses one isolated voice, restores session and never starts a score',async()=>{
+  const {S,get,sources,resume,devices,navigator}=rig({music:0});
+  S.setEnabled(false);S.mix(.68,0);
+  const states=[];
+  S.preview(1,s=>states.push(s));
+  assert.equal(S.status(),'off');resume();await flush();
+  const voice=get('purr1');
+  assert.ok(voice);assert.equal(voice.loop,false);
+  assert.equal(sources.length,1);assert.deepEqual(states,['loading','playing']);
+  assert.equal(navigator.audioSession.type,'playback');
+  S.effect('paw');S.purr(1);await flush();
+  assert.equal(sources.length,1);
+  voice.onended();
+  assert.equal(states.at(-1),'done');assert.equal(devices[0].state,'suspended');
+  assert.equal(navigator.audioSession.type,'auto');assert.equal(S.status(),'off');
+});
+test('muted sound check ends after the last source without changing master mute',async()=>{
+  const {S,resume,get,sources,devices}=rig();
+  S.setEnabled(false);S.test();resume();await flush();
+  assert.deepEqual(sources.map(s=>s.key),['paw0','paw2','bell']);
+  get('paw0').onended();get('paw2').onended();
+  assert.equal(devices[0].state,'running');
+  get('bell').onended();assert.equal(devices[0].state,'suspended');
+  assert.equal(S.status(),'off')
+});
+test('leaving sound settings, replacing an audition and hiding prevent late samples',async()=>{
+  const {S,handlers,pending,resume,get,navigator,devices}=rig({defer:['purr','purr1','purr2']});
+  S.setEnabled(false);S.preview(0);resume();await flush();
+  S.preview(1);await flush();
+  pending.get('purr').done();await flush();assert.ok(!get('purr'));
+  S.stopPreview();pending.get('purr1').done();await flush();assert.ok(!get('purr1'));
+  S.preview(2);resume();await flush();handlers.pagehide();
+  pending.get('purr2').done();await flush();assert.ok(!get('purr2'));
+  assert.equal(S.status(),'off');assert.equal(devices[0].state,'suspended');
+  assert.equal(navigator.audioSession.type,'auto')
+});
+test('audition decode failure leaves no playing session or preference change',async()=>{
+  const {S,pending,resume,navigator,devices}=rig({defer:['purr']});
+  const states=[];
+  S.setEnabled(false);S.preview(0,x=>states.push(x));resume();await flush();
+  pending.get('purr').fail(new Error('Missing'));await flush();
+  assert.deepEqual(states,['loading','missing']);
+  assert.equal(S.status(),'off');assert.equal(devices[0].state,'suspended');
+  assert.equal(navigator.audioSession.type,'auto')
+});

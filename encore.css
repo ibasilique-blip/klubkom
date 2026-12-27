@@ -200,3 +200,56 @@
   #paper.open .enc-stats{animation:encFold .34s .06s ease-out both}
   @keyframes encFold{from{opacity:.32;transform:translateY(7px)}to{opacity:1;transform:none}}
 }
+/* Shared visual language for in-game decisions. */
+#paper:is([data-mode=pause],[data-mode=patterns],[data-mode=souvenirs],[data-mode=help],[data-mode=trials],[data-mode=rewards],[data-mode=rankGuide],[data-mode=story],[data-mode=storyText],[data-mode=albumItem],[data-mode=pocket],[data-mode=volume],[data-mode=shelf],[data-mode=adventures])>.close{
+ position:absolute;float:none;left:10px;top:10px;margin:0;width:44px;height:44px
+}
+#paper .prize{position:relative}
+#paper .prize .flat{padding-inline:12px;min-height:46px}
+#paper .prize [data-do=rarity]{margin-inline-start:7px}
+#paper .tierLine details{grid-column:1 / -1}
+#paper details>summary{cursor:pointer;min-height:44px;padding:11px 4px;color:#16505a}
+#paper .tierLine summary{font-size:14px}
+#paper .tierLine b,.goalChips,.pauseScene{font-variant-numeric:tabular-nums}
+#paper .tierLine p{font-size:15px;margin:0 0 8px}
+#paper .moreRules{margin:10px auto 4px;border-block:1px dashed #95633e65}
+#paper .pauseHint{font-size:15px;color:#265054;margin:8px 4px 12px}
+.goalChips{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;width:100%;font-size:clamp(13px,3.77vw,15px)}
+.goalChips span{background:#ffdf9b;color:#673d25;padding:6px 8px;border-radius:11px;white-space:nowrap}
+.goalChips .done{background:#d4e8ce;color:#23564d}
+.goalChips .done:before{content:'✓ ';font-family:system-ui,sans-serif}
+.pauseScene{display:flex;justify-content:center;align-items:center;margin:12px auto 17px;text-align:left;gap:8px}
+.pauseScene canvas{width:clamp(56px,20vw,83px);height:auto;flex:none}
+.pauseScene>div{font-size:16px;line-height:1.25}
+.pauseScene b{font-size:18px}
+.pauseScene .goalChips{margin-top:6px;justify-content:start}
+.pauseLinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:9px 0}
+#paper .pauseLinks .flat{padding:8px 3px;font-size:15px;text-decoration:none;justify-content:center}
+.pauseLinks button:last-child:nth-child(odd){grid-column:1 / -1}
+#paper[data-mode=pause] [data-do=retry]{color:#763d34;font-size:15px}
+#paper .pauseMark{display:block;width:min(39%,140px);height:auto;margin:-7px auto 4px}
+#paper[data-mode=pause] #modalTitle{font-size:22px;margin-top:3px;margin-bottom:3px}
+.savePause{color:#863022;background:#ffdfcb;padding:9px 12px;border-radius:12px;font-size:15px}
+.nextMeet{width:100%;color:#714033;line-height:1.3;font-size:15px}
+.patternChoice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px auto}
+.patternChoice figure{margin:0;min-width:0}
+.patternChoice figcaption{font-size:15px;margin-top:4px}
+.patternChoice canvas{display:block;width:100%;aspect-ratio:336/213;border-radius:16px}
+@media(min-height:680px) and (orientation:portrait){
+ .patternChoice{grid-template-columns:1fr;justify-items:center}
+ .patternChoice figure{width:min(30dvh,85%)}
+}
+.homeAtLast{display:flex;min-height:min(78dvh,694px);flex-direction:column;justify-content:space-between;align-items:stretch;color:#fff8dc;padding:34px 18px 14px;background:linear-gradient(#251424c2,transparent 39%,transparent 65%,#291728e8),url("films/13.webp?v=1") center 54% / cover no-repeat,#402639}
+#paper .homeAtLast .heading,#paper .homeAtLast .flat,#paper .homeAtLast .eyebrow,#paper .homeAtLast #modalTitle{color:#fff8dc;text-shadow:0 2px 4px #291728}
+#paper .homeAtLast .action{color:#532e34;width:100%}
+#paper .homeAtLast .eyebrow{font-size:18px}
+#paper .homeAtLast .flat{font-size:17px;margin:4px 0}
+@media(max-height:560px) and (orientation:landscape){
+ .homeAtLast{background-size:contain;background-position:left center;padding:24px 4% 12px 43%;min-height:87dvh}
+ #paper .pauseMark{display:none}
+}
+@media(max-width:360px){
+ #paper .pauseLinks .flat{font-size:14px}
+ #paper .pauseLinks .pic{width:16px;height:16px}
+ #paper .goalChips span{padding:5px}
+}

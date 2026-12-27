@@ -2,15 +2,15 @@
 // Keep each GitHub Pages project isolated on a shared host.
 const ROOT = self.registration.scope;
 const PREFIX = 'klubkom:' + ROOT + ':';
-const CACHE = PREFIX + 'v18-stitches';
+const CACHE = PREFIX + 'v19-glint';
 // These are independent of the app shell. Keep downloaded episodes when
 // the shell changes. Revisions have separate URLs and cannot be mixed.
 const FILMS = PREFIX + 'films';
 const FILM_PATH = /^films\/(?:0\d|1[0-3])(?:\.mp4|\.webp|-(?:fx|music)\.m4a)\?v=[1-9]\d*$/;
 const FILES = [
   "apple-touch-icon.png",
-  "art.js?v=12",
-  "atelier.js?v=9",
+  "art.js?v=19",
+  "atelier.js?v=19",
   "audio/basket.mp3?v=9",
   "audio/bell.mp3?v=9",
   "audio/bloom.mp3?v=9",
@@ -57,8 +57,8 @@ const FILES = [
   "cards.js?v=9",
   "cast.js?v=14",
   "charms.js?v=10",
-  "cinema.css?v=16",
-  "cinema.js?v=17",
+  "cinema.css?v=19",
+  "cinema.js?v=19",
   "film-index.js?v=16",
   "clouds.webp?v=10",
   "coast0.webp?v=13",
@@ -88,45 +88,45 @@ const FILES = [
   "coast9.webp?v=13",
   "dusk.js?v=11",
   "early.js?v=14",
-  "encore.css?v=10",
+  "encore.css?v=19",
   "encore.js?v=11",
   "route.js?v=17",
-  "engine.js?v=18",
+  "engine.js?v=19",
   "fabric.js?v=9",
-  "game.css?v=9",
-  "adventures.js?v=18",
-  "game.js?v=18",
+  "game.css?v=19",
+  "adventures.js?v=19",
+  "game.js?v=19",
   "grand.js?v=9",
-  "guide.css?v=14",
-  "guide.js?v=18",
+  "guide.css?v=19",
+  "guide.js?v=19",
   "harbour.js?v=9",
   "icon-192.png",
   "icon-512.png",
   "icon.svg?v=9",
   "index.html",
-  "install.js?v=18",
+  "install.js?v=19",
   "lanes.css?v=14",
   "late.js?v=14",
   "life.js?v=9",
-  "adventures.css?v=17",
-  "loom.css?v=17",
-  "loom.js?v=17",
+  "adventures.css?v=19",
+  "loom.css?v=19",
+  "loom.js?v=19",
   "manifest.webmanifest",
   "map.webp?v=9",
   "nunito.ttf",
-  "pocket.css?v=18",
-  "pocket.js?v=18",
-  "quiet.css?v=9",
-  "quiet.js?v=9",
-  "residents.js?v=13",
+  "pocket.css?v=19",
+  "pocket.js?v=19",
+  "quiet.css?v=19",
+  "quiet.js?v=19",
+  "residents.js?v=19",
   "sky.webp?v=9",
   "soul.js?v=9",
-  "sound.js?v=16",
+  "sound.js?v=19",
   "streets.js?v=13",
   "tales.js?v=14",
   "thread.js?v=14",
-  "town.js?v=17",
-  "ui.js?v=9"
+  "town.js?v=19",
+  "ui.js?v=19"
 ].map(file => new URL(file, ROOT).href);
 const HOME = new URL('index.html', ROOT).href;
 
@@ -159,7 +159,7 @@ self.addEventListener('install', event => {
 self.addEventListener('message', event => {
   if (event.data?.type!=='offline-status' || !event.source) return;
   event.waitUntil((async () => {
-    const result={type:'offline-status',version:18,ready:false,missing:AUDIO.length};
+    const result={type:'offline-status',version:19,ready:false,missing:AUDIO.length};
     try {
       const cache=await caches.open(CACHE);
       const entries=async()=>new Set((await cache.keys()).map(req=>req.url));

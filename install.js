@@ -17,7 +17,7 @@
  message='Офлайн-режим пока не готов.';
  workers.addEventListener('message',async e=>{
   const s=e.data;
-  if(e.source!==workers.controller||s?.type!=='offline-status'||s.version!==18)return;
+  if(e.source!==workers.controller||s?.type!=='offline-status'||s.version!==19)return;
   if(!s.ready){render('Офлайн-режим пока не готов. Открой игру с сетью.');return}
   const sound=s.missing?'Не загружено звуков — '+s.missing+'.':'Звук готов.';
   let films='Фильмы загружаются при просмотре.';

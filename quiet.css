@@ -124,3 +124,56 @@
 #quietRoot .q-music button{padding-inline:6px}
 #quietRoot .q-music button[data-q=music]{flex-grow:1.1}
 @media(max-width:350px){#quietRoot .q-music button{font-size:12px;padding-inline:3px}}
+
+/* Visiting a kitten and making one a favourite are separate gestures. */
+#quietRoot .q-story:has(.q-favorite){gap:3px}
+#quietRoot .q-story .q-favorite{font-size:clamp(14px,3.9vw,16px);line-height:1.2;white-space:normal;text-wrap:balance;color:#a8f3d8;text-decoration:underline;text-underline-offset:3px;padding:2px 6px}
+#quietRoot .q-story .q-favorite:disabled{opacity:1;text-decoration:none}
+#quietRoot:has(.q-favorite) .q-pet{max-width:max(184px,calc((var(--room) - 302px - 4 * var(--gap)) * 1.2727))}
+#quietRoot.four:has(.q-favorite) .q-pet{max-width:max(174px,calc((var(--room) - 357px - 4 * var(--gap)) * 1.2727))}
+.pickPinned,.pickSearch{display:flex;align-items:center;gap:10px;width:100%;margin:12px auto 0;border-radius:18px 19px 16px 20px}
+.pickPinned{background:linear-gradient(145deg,#205663,#123345);color:#fff3d6;outline:1px dashed #efd3979c;outline-offset:-5px;text-align:left;padding:5px 16px 5px 4px;box-shadow:0 2px #0a2635;font-size:19px;line-height:1.14;gap:6px}
+.pickPinned canvas{width:clamp(72px,22vw,92px);height:auto;flex:none}
+.pickPinned small{display:block;font-size:14px;margin-top:4px;color:#bceede}
+.pickPinned .pic{color:#ffde88;width:22px;height:22px;flex:none;margin-left:auto}
+.pickSearch{border:1.5px solid #bd8955;background:#fffbec;gap:0;padding-inline:13px 5px}
+.pickSearch .pic{height:21px;width:21px;flex:none}
+.pickSearch:focus-within{outline:2px solid #175762;outline-offset:1px}
+.pickSearch input{color:#143641;flex:1;min-width:0;min-height:46px;padding-inline:10px;font:inherit;font-size:16px;border:0;outline:0;background:transparent;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+.pickSearch input::placeholder{color:#516065;opacity:1}
+#paper .pickChapter .patch b{overflow-wrap:anywhere}
+#paper .pickChapter .patch{width:100%}
+#paper[data-mode=albumItem] .catPortrait{display:block;width:min(100%,42dvh);margin:10px auto 0;border-radius:22px 19px 23px 20px;outline:1.5px dashed #fff3d38a;outline-offset:-6px;overflow:hidden;box-shadow:0 2px #b07855}
+#catPortrait{display:block;aspect-ratio:336/264;width:100%}
+.catBio summary,.catLine{list-style:none;cursor:pointer;touch-action:manipulation}
+.catBio summary::-webkit-details-marker,.catLine::-webkit-details-marker{display:none}
+.catBio summary{position:relative;display:grid;place-items:center;text-align:center;min-height:48px;font-size:clamp(15px,4vw,17px);line-height:1.28;margin:11px auto 0;padding:4px 20px;text-wrap:balance}
+.catBio summary .pic{position:absolute;width:17px;height:17px;right:0;top:calc(50% - 9px)}
+.catBio[open] summary .pic{transform:rotate(180deg)}
+.catBio p{text-align:left;color:#533643;font-size:16px}
+.catLine{display:flex;min-height:51px;width:100%;align-items:center;gap:13px;text-align:left;font-size:clamp(15px,4.15vw,17px);line-height:1.18;border-bottom:1.2px dashed #bd8a5a8c;padding:7px 4px}
+.catLine .pic{width:21px;height:21px;flex:none;color:#1d5e62}
+.catLine .pic:last-child{margin-left:auto;width:16px}
+.catExtras[open] .catLine .pic:last-child{transform:rotate(90deg)}
+#paper[data-mode=albumItem] .action{margin-bottom:14px}
+#paper[data-mode=albumItem] button[data-do=rarity]{min-height:44px}
+.catExtras .trial{border:0;padding-top:12px}
+.catLine:active,.catBio summary:active{color:#955035}
+.catLine:focus-visible,.catBio summary:focus-visible{outline:2px solid #145761;border-radius:9px}
+
+
+/* Permanent preference is always separate from a one-shot sound sample. */
+.masterSound{display:flex;align-items:center;gap:11px;width:100%;min-height:54px;padding:10px 14px;background:#f4ddb1;border-radius:16px 17px 15px 18px;font-size:17px}
+.masterSound small{margin-left:auto;color:#694337;font-size:15px}
+.masterSound i{border-radius:18px;width:51px;height:28px;background:#836258;padding:4px}
+.masterSound i:before{content:"";display:block;width:20px;height:20px;background:#fff7dc;border-radius:50%;box-shadow:0 1px 2px #2c1b2b5c}
+.masterSound[aria-checked=true] i{background:#196061}
+.masterSound[aria-checked=true] i:before{transform:translateX(23px)}
+.masterSound:disabled{opacity:.6}
+#paper[data-mode=sound] .listen #sample{width:clamp(78px,25vw,101px)}
+#paper[data-mode=sound] .listen{margin:8px auto}
+#paper[data-mode=sound] #audible{color:#26575b;min-height:45px;font-size:15px;margin-top:14px}
+#paper[data-mode=sound] #audible[data-preview=blocked],#paper[data-mode=sound] #audible[data-preview=missing]{color:#903e2b}
+#paper[data-mode=sound] .mix{margin-top:12px}
+@media(prefers-reduced-motion:no-preference){.masterSound i:before{transition:transform .14s}}
+

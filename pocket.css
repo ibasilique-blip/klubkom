@@ -23,3 +23,9 @@ body.unsaved #veil{top:46px}
 #saveAlert summary,#saveAlert button{line-height:44px;cursor:pointer;white-space:nowrap}
 #saveAlert button{color:#ffda8c;padding:0 6px;text-decoration:underline}
 #saveAlert p{position:absolute;inset-inline:0;top:100%;background:#67291e;margin:0;padding:4px 12px 10px;text-align:center;font-size:14px;text-wrap:balance;overflow-wrap:anywhere}
+#paper #versions{margin:6px 0 13px;background:#f7e6c9;border-radius:17px;padding:4px 12px 12px}
+#paper #versions h2{margin:7px 0;color:#834130}
+#paper #versions b{color:var(--ink)}
+#paper #versions p{font-variant-numeric:tabular-nums}
+#paper #versions p+p{padding-top:10px;border-top:1px dashed #aa8060}
+body.unsaved:has(#saveDetails[open]) #veil{top:min(132px,33dvh)}

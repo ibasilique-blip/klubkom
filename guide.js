@@ -22,7 +22,6 @@ const control=id=>document.getElementById(id);
 const stars=['star','wind','post','rain','mirror','dew','trace','tidal'];
 const lights=['lamp','double','twins','tune','circle','drift'];
 const many=['mirror','dew','tidal','tune','circle'];
-const oneStep=['undo','rain','moon'];
 const hasLamps=g=>g.lightCount<(g.level.lamps?.length||0);
 let state=null,skip=null;
 function encountered(g){
@@ -57,10 +56,9 @@ function select(g,replay){
   .sort((a,b)=>flags[b]-flags[a])[0];
  return key||(replay?'pair':'')
 }
-function showButton(label,part){
- const key=label+part;
- if(state.label===key)return;
- state.label=key;
+function showButton(label){
+ if(state.label===label)return;
+ state.label=label;
  if(!skip){
   skip=document.createElement('button');
   skip.id='skipGuide';skip.type='button';
@@ -71,12 +69,12 @@ function showButton(label,part){
    control('field').focus({preventScroll:true})
   }
  }
- skip.innerHTML='<span>'+label+'</span><small>'+part+'Пропустить</small>';
- skip.setAttribute('aria-label','Пропустить подсказку «'+label+'»');
- skip.hidden=false;control('brand').hidden=true
+ skip.textContent='Пропустить урок';
+ skip.setAttribute('aria-label','Пропустить урок «'+label+'»');
+ skip.hidden=false;control('roundTitle').hidden=true
 }
 function clear(){
- if(skip){skip.hidden=true;control('brand').hidden=false}
+ if(skip){skip.hidden=true;control('roundTitle').hidden=false}
  const b=state?.button;
  if(b)b.classList.remove('guideTarget');
  if(state){state.button=null;state.label='';state.cue=null;state.key=''}
@@ -116,9 +114,10 @@ function event(g,type,a){
   return
  }
  if(!k)return;
- if(type==='swap'){s.plans={};s.swapped=true;return}
+ if(type==='swap'){s.plans={};s.swapped=true;s.button?.classList.remove('guideTarget');s.button=null;return}
  if(type==='undo'){if(k==='undo')finish();return}
  if(type==='drop'){
+  s.button?.classList.remove('guideTarget');s.button=null;
   if(k==='pin'&&s.tested||k==='swap'&&s.swapped)finish();
   else if(k==='undo')clear()
  }else if(type==='hit'&&k==='pin'&&a.pinX!==undefined)finish();
@@ -257,19 +256,22 @@ function cueFor(g,p,drag){
  const k=state.key;
  if(k==='undo')return signed(['Один бросок назад','Ошибся? Кнопка «Отмена» доступна раз за партию.'],{button:'rewind'});
  if(k==='swap'){
+  // A player can make the pair without swapping. Teach the jump now
+  // and keep the swap lesson eligible at the next opportunity.
+  if(g.link)return signed(['Нить готова','Выбери место для прыжка']);
   if(!state.swapped&&!control('next').disabled&&!drag)return signed(['Кто следующий?','Нажми «Сменить». Это не тратит ход.'],{button:'next'});
   return warmUp(g,p,drag,state.swapped?'Поменялись!':'Попробуй собрать пару','Опусти котёнка на такого же в корзинке.')
  }
  if(k==='pair'){
   if(!g.link){
    const first=!g.turn&&!g.book&&g.layout===0&&g.current===0;
-   return warmUp(g,p,drag,first?'Соедини белых котят':'Собери пару',
-    first?'Веди пальцем по полю и отпусти над белым.':'Отпусти над таким же. Два бантика дадут нить.')
+   return warmUp(g,p,drag,first?'Опусти над белым':'Собери пару',
+    first?'Веди пальцем и отпусти':'Отпусти над таким же. Два бантика дадут нить.')
   }
   const v=openPair(g,p);
-  if(!v.x)return signed(['Бантики связались!','Прыгни на свободное место, чтобы связать ряд.']);
+  if(!v.x)return signed(['Нить готова','Прыгни на свободное место, чтобы связать ряд.']);
   return signed(drag&&v.good?['Можно отпускать!','За прыжок получишь ряд, за пару ещё один.']:
-   ['Бантики связались!','Прыжок даст ряд. Ищи такого же без бантика.'],v)
+   ['Нить готова','Прыгни к такому же котёнку без бантика.'],v)
  }
  if(k==='moon'){
   const v=openPair(g,p);
@@ -329,9 +331,7 @@ function caption(g,preview,drag){
   button?.classList.add('guideTarget');
   s.button=button
  }
- const k=s.key;
- const step=k==='swap'?s.swapped:k==='pin'?s.tested:many.includes(k)?g.lightCount+g.stars>0:!!g.link;
- showButton(names[k],oneStep.includes(k)?'':(step?'2/2':'1/2')+' · ');
+ showButton(names[s.key]);
  s.cue=cue;
  return cue.message
 }
@@ -351,10 +351,7 @@ function mark(c,x,y,r,t,ok){
  c.restore()
 }
 function gesture(c,g,x,t){
- // Even when the opening shot is already lined up, demonstrate that the
- // finger can start anywhere on the board and glide to the target.
- const first=state.key==='pair'&&!g.turn&&!g.link&&!state.reduced;
- const from=first&&Math.abs(x-g.aim)<12?x+(x>W/2?-72:72):g.aim;
+ const from=g.aim;
  const dist=x-from,near=Math.abs(dist)<12;
  const u=state.reduced?1.6:t%4.35;
  if(u>2.38)return;
@@ -398,12 +395,14 @@ function paint(c,g,t,drag){
   s.animation={link:g.link,turn:g.turn,at:t};
  c.save();c.globalAlpha=1;
  if(marks)for(const target of marks)mark(c,...target,t,drag&&good);
- if(moon&&!drag)paintMoon(c);
+ if(moon&&!drag&&!g.link&&control('moonPath')?.hidden)paintMoon(c);
  if(reflection&&Math.abs(reflection-g.star)>58){
   c.save();c.globalAlpha=.74;Art.star(c,reflection,g.link?64:132,11,'#ffe09f70','#ffe6aa');c.restore()
  }
- if(!drag&&Number.isFinite(x))gesture(c,g,x,t-s.animation.at);
+ if(!drag&&Number.isFinite(x)&&!firstAim(g))gesture(c,g,x,t-s.animation.at);
  c.restore()
 }
-return {begin,available,repeat,event,caption,draw:paint}
+// The first throw already has a target ring. Do not draw a second landing kitten.
+const firstAim=g=>state?.g===g&&state.key==='pair'&&!g.turn&&!g.link;
+return {begin,available,repeat,event,caption,draw:paint,firstAim}
 })();

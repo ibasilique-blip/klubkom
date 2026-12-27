@@ -279,7 +279,7 @@ const wardrobe=[
  ['honey','tide','planet','round'],                   // Сатурн
  ['cream','dots','-daisy','soft','twinkle'],          // Веснушка
  ['midnight','orion','telescope','tuft','dreamy'],    // Орион
- ['iris','comet','-lantern','point','twinkle'],       // Вега
+ ['iris','signal','-lantern','point','twinkle'],       // Вега
  ['ginger','flame','-lantern','point','joy'],         // Огонёк
  ['ivory','blaze','daisy','round','button'],          // Ромашка
  ['plum','roll','-bow','soft'],                       // Вальс
@@ -287,7 +287,7 @@ const wardrobe=[
  ['midnight','rays','-lantern','soft','button'],      // Фонарик
  ['jade','band','note','tuft','joy'],                 // Сверчок
  ['snow','dots','-sugar','round','gentle'],           // Сахарок
- ['blossom','dove','-heart','soft','gentle'],         // Ласка
+ ['blossom','embrace','-heart','soft','gentle'],         // Ласка
  ['mint','patch','yarn','tuft','dreamy']              // Клубочек
 ].map(([color,pattern,charm,shape,idle='open'])=>({wool:wool[color],pattern,charm,shape,idle}));
 function coatPattern(c,{wool:[edge,hi,base,shade,trim],pattern}){
@@ -302,6 +302,17 @@ function coatPattern(c,{wool:[edge,hi,base,shade,trim],pattern}){
  const swirl=(f=trim)=>draw(c,'M-38 -19C-28 -44 20 -47 20 -26C20 -8 -13 -10 -10 -24C-9 -30 3 -30 3 -24',null,f,5.5);
  const tail='M-54 0 L-53 -28 Q-12 -14 0 -28 Q17 -45 39 -44 Q17 -40 10 -24 Q-4 -6 -37 -13Z';
  switch(pattern){
+  case 'signal':
+   embroider('M-55 -50V9 Q-36 5 -29 -9 Q-16 -18 0 -12 Q15 -18 28 -9 Q37 5 55 9V-50Z',trim)
+   embroider('M-54 3Q-45 6 -32 19 L-26 44 H-54ZM54 3Q45 6 32 19L26 44H54Z',shade)
+   thread(c,'M-46 0 Q-36 -5 -30 -14Q-22 -21 0 -16Q22 -21 30 -14Q36 -5 46 0',base,1.45)
+   for(const [x,y,r] of [[-9,-27,4],[6,-29,5],[21,-25,4]]) {circ(c,x,y,r,'#ffd876');circ(c,x-.7,y-.9,r*.5,'#fff2c2')}
+   break;
+  case 'embrace':
+   embroider('M-50 -51H50V55H-50Z','#d86c94')
+   embroider('M0 35C-13 30 -41 10 -39 -10C-37 -32 -13 -32 0 -16 C13 -32 37 -32 39 -10 C41 10 13 30 0 35Z',hi);
+   thread(c,'M-42 -11 C-39 -35 -15 -36 0 -21 C15 -36 39 -35 42 -11',hi+'bc',1.55)
+   break;
   case 'ring':
    ears();sidebars();circ(c,0,-28,12,trim,null,0,9);circ(c,0,-28,6,hi,null,0,4);break;
   case 'foam':
